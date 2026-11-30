@@ -643,7 +643,7 @@ body:has(.kol){overflow-x:clip}
 /* #637: the creator's own row (self-picks are allowed) and somebody a creator added by handle */
 .kol .nom-row .ct.you{color:var(--yel);font-weight:700}
 /* #637: "Someone not on the list? Add them": a filled panel one step up, never a stroke */
-.kol .nom-add-open{display:inline-block;margin-top:10px}
+.kol .nom-add-open{margin:12px 0 4px}
 .kol .nom-add{display:grid;gap:8px;margin-top:12px;background:var(--panel2);border-radius:12px;padding:14px}
 .kol .nom-add .nom-search{background:var(--panel3);height:48px;font-size:17px}
 .kol .nom-label.sm{font-size:13px}
