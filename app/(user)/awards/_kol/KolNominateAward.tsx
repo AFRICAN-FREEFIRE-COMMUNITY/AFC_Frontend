@@ -9,7 +9,8 @@
  * their own list (owner, 26 Nov 2026: "they should be able to nominate themselves now"), tagged "You". No counts of
  * any kind: nobody sees how others voted.
  *
- * SOMEONE NOT ON THE LIST (#637: "creators can add and nominate anybody"): "Add them" opens a small form, a TikTok
+ * SOMEONE NOT ON THE LIST (#637: "creators can add and nominate anybody"; a button under the search box of EVERY
+ * award since #663): "Add someone not on the list" opens a small form, a TikTok
  * @handle (or profile link) and an optional name. The parent (KolNominate.addWriteIn) asks the server, which answers
  * the candidate this handle is in the round (made now when nobody had it), and picks them; the person then shows on
  * every creator's list, labelled "added by a creator" and never with who added them. One person never twice in one
@@ -196,33 +197,12 @@ export function KolNominateAward({
             onBlur={onSearchBlur}
           />
           {full && <p className="nom-full">{t("nominate.full", { max: award.max })}</p>}
-          <ul className="nom-list">
-            {shown.map((c) => (
-              <li key={c.creator_id}>
-                <button type="button" className="nom-row" onClick={() => toggle(c.creator_id)} disabled={full}>
-                  <span className="nm">{c.name}</span>
-                  <span className="hd">
-                    {c.write_in ? t("nominate.handleAdded", { handle: c.handle }) : `@${c.handle}`}
-                  </span>
-                  {c.creator_id === meId ? (
-                    <span className="ct you">{t("nominate.you")}</span>
-                  ) : (
-                    c.country && <span className="ct">{c.country}</span>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
           {query && rest.length === 0 && <p className="nom-empty">{t("nominate.noMatch", { q: query.trim() })}</p>}
-          {!query && !showAll && rest.length > LIST_LIMIT && (
-            <button type="button" className="btn d sm nom-more" onClick={() => setShowAll(true)}>
-              {t("nominate.showAll", { n: rest.length })}
-            </button>
-          )}
-
+          {/* #663 (owner, 30 Nov 2026): adding someone not on the list is a filled button right under the search
+              box in EVERY award, where a creator looks first; it was a small grey link under the list and was missed. */}
           {!full && !adding && (
-            <button type="button" className="nom-link nom-add-open" onClick={openAdd}>
-              {query.trim() && rest.length === 0 ? t("nominate.add.openWith", { q: query.trim() }) : t("nominate.add.open")}
+            <button type="button" className="btn d sm nom-add-open" onClick={openAdd}>
+              {query.trim() && rest.length === 0 ? t("nominate.add.openWith", { q: query.trim() }) : t("nominate.add.button")}
             </button>
           )}
           {!full && adding && (
@@ -259,6 +239,28 @@ export function KolNominateAward({
               </div>
               <p className="nom-help">{t("nominate.add.help")}</p>
             </form>
+          )}
+          <ul className="nom-list">
+            {shown.map((c) => (
+              <li key={c.creator_id}>
+                <button type="button" className="nom-row" onClick={() => toggle(c.creator_id)} disabled={full}>
+                  <span className="nm">{c.name}</span>
+                  <span className="hd">
+                    {c.write_in ? t("nominate.handleAdded", { handle: c.handle }) : `@${c.handle}`}
+                  </span>
+                  {c.creator_id === meId ? (
+                    <span className="ct you">{t("nominate.you")}</span>
+                  ) : (
+                    c.country && <span className="ct">{c.country}</span>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {!query && !showAll && rest.length > LIST_LIMIT && (
+            <button type="button" className="btn d sm nom-more" onClick={() => setShowAll(true)}>
+              {t("nominate.showAll", { n: rest.length })}
+            </button>
           )}
         </>
       )}

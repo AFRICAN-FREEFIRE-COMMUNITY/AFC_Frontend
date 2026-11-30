@@ -435,6 +435,7 @@
     "handleAdded": "@{handle}, added by a creator",
     "add": {
       "open": "Someone not on the list? Add them",
+      "button": "Add someone not on the list",
       "openWith": "Add \"{q}\"",
       "handleLabel": "Their TikTok @handle or profile link",
       "handlePlaceholder": "@handle",

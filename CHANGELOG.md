@@ -19,6 +19,12 @@ At release time `node ~/.claude/skills/versioning/scripts/release.mjs next` (or
 the merge commit. A version tag pushed with the wrong number is blocked before the push, and the tag
 workflow checks it again before it builds.
 
+## v7.32.1 - 2026-11-30
+
+### Fixed
+
+- KOL creators' ballot (#663): adding someone who is not on the list was a small grey link under each award's list and creators missed it. It is now a filled "Add someone not on the list" button right under the search box of every award ("Add" with the typed name when a search finds nobody). English, French and Portuguese hand-written.
+
 ## v7.32.0 - 2026-11-28
 
 ### Added

@@ -320,6 +320,7 @@
   "nominate.you": "You",
   "nominate.handleAdded": "@{handle}, added by a creator",
   "nominate.add.open": "Someone not on the list? Add them",
+  "nominate.add.button": "Add someone not on the list",
   "nominate.add.openWith": "Add \"{q}\"",
   "nominate.add.handleLabel": "Their TikTok @handle or profile link",
   "nominate.add.handlePlaceholder": "@handle",
