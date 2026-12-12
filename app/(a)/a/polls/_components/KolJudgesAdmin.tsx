@@ -13,6 +13,8 @@
  *      kolNominationsAdminApi.get), saved per award (setNominees). Somebody never on the list nor written in is
  *      added by TikTok handle (addCandidate: the creators' round's own write-in, the one way a candidate is made).
  *      "Edit name" makes a nominee's name match Garena's posts (kolNominationsAdminApi.rename: one name, every page).
+ *      "Add photo" sets the creator's one photo (kolNominationsAdminApi.setPhoto / removePhoto), shown beside the
+ *      name on the judges' ballot in every award they are in; a photo can change even after judging opens.
  *      Locked once judging opens, so a ranking never points at a removed nominee.
  *   3. JUDGES: add (name, email, WhatsApp), make a code, copy the code or the ready message (read back from the
  *      server's sealed copy, never kept in the page), email the invitation (the creators' paced sender), switch a
@@ -22,7 +24,7 @@
  *      times ranked 1st, average place, score out of 30; each judge's ranking (admins only); the CSV for Garena.
  *
  * The numbers (points per place, the 30) come from the server's answer (`points`, `panel_share`), never from here.
- * CALLS: lib/kolJudging.ts kolJudgingAdminApi and lib/kolNominations.ts (get, rename). Mounted by
+ * CALLS: lib/kolJudging.ts kolJudgingAdminApi and lib/kolNominations.ts (get, rename, setPhoto, removePhoto). Mounted by
  * app/(a)/a/polls/page.tsx in both the poll admins' tabs and the KOL admins' tabs.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -217,6 +219,27 @@ export function KolJudgesAdmin({ editions }: { editions: Pick<AwardsEdition, "sl
       await load();
     });
 
+  // A creator's photo, as the server answers it on any award they are nominated in ("" when none).
+  const photoOf = useMemo(() => {
+    const photos = new Map<number, string>();
+    for (const award of data?.awards ?? []) for (const n of award.nominees) if (n.photo) photos.set(n.creator_id, n.photo);
+    return photos;
+  }, [data]);
+
+  const savePhoto = (person: Person, file: File) =>
+    run(async () => {
+      await kolNominationsAdminApi.setPhoto(slug, person.creator_id, file);
+      toast.success(t("kolJudge.photoSaved", { name: person.name }));
+      await load();
+    });
+
+  const removePhoto = (person: Person) =>
+    run(async () => {
+      await kolNominationsAdminApi.removePhoto(slug, person.creator_id);
+      toast.success(t("kolJudge.photoRemoved", { name: person.name }));
+      await load();
+    });
+
   // ── 3. judges ──
   const addJudge = () =>
     run(async () => {
@@ -348,6 +371,7 @@ export function KolJudgesAdmin({ editions }: { editions: Pick<AwardsEdition, "sl
             <div className="space-y-3">
               <h3 className="text-base font-semibold text-foreground">{t("kolJudge.nomineesTitle")}</h3>
               <p className="max-w-3xl text-xs text-muted-foreground">{locked ? t("kolJudge.locked") : t("kolJudge.nomineesNote")}</p>
+              <p className="max-w-3xl text-xs text-muted-foreground">{t("kolJudge.photoNote")}</p>
               {creators.length === 0 && !locked && <p className="text-sm text-muted-foreground">{t("kolJudge.noCreators")}</p>}
               <div className="grid gap-3 lg:grid-cols-2">
                 {data.awards.map((award) => {
@@ -390,10 +414,51 @@ export function KolJudgesAdmin({ editions }: { editions: Pick<AwardsEdition, "sl
                               </>
                             ) : (
                               <>
+                                {photoOf.get(p.creator_id) ? (
+                                  // eslint-disable-next-line @next/next/no-img-element -- API-host media, not in the next/image allow-list
+                                  <img
+                                    src={photoOf.get(p.creator_id)}
+                                    alt={t("kolJudge.photoOf", { name: p.name })}
+                                    width={32}
+                                    height={32}
+                                    className="size-8 shrink-0 rounded-full object-cover"
+                                  />
+                                ) : (
+                                  <span aria-hidden="true" className="size-8 shrink-0 rounded-full bg-muted" />
+                                )}
                                 <span className="min-w-0 flex-1">
                                   <span className="font-medium text-foreground">{p.name}</span>{" "}
                                   <span className="text-muted-foreground">@{p.handle}</span>
                                 </span>
+                                {/* A real file input inside a label per row: the label opens the picker, the input keeps
+                                    the keyboard path (Tab, then Enter) and its focus shows as the label's fill. */}
+                                <Button
+                                  asChild
+                                  size="sm"
+                                  variant="ghost"
+                                  className={`h-8 cursor-pointer has-[:focus-visible]:bg-accent has-[:focus-visible]:text-accent-foreground ${busy ? "pointer-events-none opacity-50" : ""}`}
+                                >
+                                  <label>
+                                    {photoOf.get(p.creator_id) ? t("kolJudge.changePhoto") : t("kolJudge.addPhoto")}
+                                    <input
+                                      type="file"
+                                      accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif"
+                                      className="sr-only"
+                                      disabled={busy}
+                                      aria-label={t("kolJudge.photoOf", { name: p.name })}
+                                      onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        e.target.value = "";
+                                        if (file) void savePhoto(p, file);
+                                      }}
+                                    />
+                                  </label>
+                                </Button>
+                                {photoOf.get(p.creator_id) && (
+                                  <Button size="sm" variant="ghost" className="h-8" onClick={() => void removePhoto(p)} disabled={busy}>
+                                    {t("kolJudge.removePhoto")}
+                                  </Button>
+                                )}
                                 <Button
                                   size="sm"
                                   variant="ghost"

@@ -252,6 +252,19 @@ export const kolNominationsAdminApi = {
   rename: async (edition: string, creatorId: number, name: string) =>
     (await axios.patch<{ name: string }>(admin(edition, `creators/${creatorId}/`), { name }, { headers: authHeaders() }))
       .data,
+  // POST polls/admin/kol-nominations/<edition>/creators/<id>/photo/ multipart {photo}: the creator's one photo, shown
+  // beside their name on the judges' ballot and the Judges tab (#671). Answers {creator_id, photo}; 400 not_an_image,
+  // image_too_large, kol_photo_required. DELETE the same address removes it (photo "").
+  setPhoto: async (edition: string, creatorId: number, file: File) => {
+    const body = new FormData();
+    body.append("photo", file);
+    return (await axios.post<{ creator_id: number; photo: string }>(admin(edition, `creators/${creatorId}/photo/`),
+      body, { headers: authHeaders() })).data;
+  },
+  removePhoto: async (edition: string, creatorId: number) =>
+    (await axios.delete<{ creator_id: number; photo: string }>(admin(edition, `creators/${creatorId}/photo/`), {
+      headers: authHeaders(),
+    })).data,
   // PATCH polls/admin/kol-nominations/<edition>/creators/<id>/ {merge_into}: a duplicate write-in's picks move to
   // the person it repeats (a ballot holding both keeps one), and the write-in leaves every ballot.
   merge: async (edition: string, creatorId: number, targetId: number) =>

@@ -35,7 +35,8 @@ export const KOL_JUDGES_SINCE = "2026-12-12";
 
 export type JudgingState = "not_open" | "open" | "closed";
 
-export type JudgingNominee = { nominee_id: number; name: string; handle: string };
+// photo: the creator's picture (absolute, on the API host), "" when none: the page shows their initials instead.
+export type JudgingNominee = { nominee_id: number; name: string; handle: string; photo: string };
 
 /** GET / PUT polls/kol-judging/<edition>/ballot/ and the door's answer (afc_polls/kol_judging.py ballot_payload). */
 export type JudgingBallot = {
@@ -94,7 +95,7 @@ export const kolJudgingApi = {
 
 // ── admin (AFC poll admins and KOL admins, Bearer session) ───────────────────────────────────────────────────────
 
-export type JudgingResultRow = JudgingNominee & {
+export type JudgingResultRow = Omit<JudgingNominee, "photo"> & {
   creator_id: number;
   points: number;
   firsts: number;
