@@ -668,6 +668,39 @@ body:has(.kol){overflow-x:clip}
   .kol .nom-award{padding:22px 26px}
   .kol .nom-list{grid-template-columns:1fr 1fr}
 }
+/* ── the judges' ranking (#671): KolJudge.tsx + KolJudgeAward.tsx, on the nomination page's own surfaces. Placed
+   nominees are numbered rows with up / down / remove buttons (44px, filled, never stroked); the rest wait below as
+   tap-to-place rows, each with its TikTok link BESIDE the place button so opening a profile never places anybody. ── */
+.kol .nom-award.done .nom-rule{background:var(--panel3)}
+.kol .jdg-slots{grid-template-columns:repeat(5,1fr)}
+.kol .jdg-ranked{list-style:none;display:grid;gap:8px;margin:0 0 14px;padding:0}
+.kol .jdg-slot{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"pl who mv";align-items:center;gap:6px 12px;min-height:60px;padding:8px 8px 8px 12px;border-radius:12px;background:var(--panel2)}
+.kol .jdg-place{grid-area:pl;display:grid;justify-items:center;min-width:54px}
+.kol .jdg-place .pl{font-family:var(--f-title);font-size:28px;line-height:1;color:var(--yel)}
+.kol .jdg-place .pt{font-size:12px;color:var(--muted);white-space:nowrap;margin-top:2px}
+.kol .jdg-who{grid-area:who;display:grid;min-width:0}
+.kol .jdg-who .nm{font-weight:700;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kol .jdg-tt{display:inline-flex;align-items:center;min-height:44px;color:var(--muted);font-size:13px;text-decoration:underline;text-underline-offset:3px;justify-self:start;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kol .jdg-tt:hover{color:var(--fg)}
+.kol .jdg-moves{grid-area:mv;display:flex;gap:6px}
+.kol .jdg-btn{width:44px;height:44px;display:inline-grid;place-items:center;border-radius:10px;background:var(--panel3);color:var(--fg)}
+.kol .jdg-btn:hover:not([disabled]){background:var(--purple)}
+.kol .jdg-btn[disabled]{color:var(--muted);opacity:.45;cursor:not-allowed}
+.kol .jdg-btn svg{width:20px;height:20px}
+.kol .jdg-waiting{display:grid;gap:8px}
+.kol .jdg-sub{font-family:var(--f-sub);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--fg);font-size:15px}
+.kol .jdg-list{list-style:none;display:grid;gap:6px;margin:0;padding:0}
+.kol .jdg-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding-right:14px;border-radius:10px;background:var(--panel2)}
+.kol .jdg-pick{min-height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:8px 14px;border-radius:10px;color:var(--fg);font-weight:700;min-width:0}
+.kol .jdg-pick:hover{background:var(--panel3)}
+.kol .jdg-pick .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kol .jdg-pick .nx{font-family:var(--f-sub);font-weight:700;color:var(--yel);font-size:15px;white-space:nowrap}
+.kol .jdg-pick.ro{cursor:default}
+/* narrow phones: the three buttons drop under the name so the name keeps its width */
+@media (max-width:479px){
+  .kol .jdg-slot{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"pl who" "mv mv"}
+  .kol .jdg-moves{justify-content:flex-end}
+}
 @media (prefers-reduced-motion:reduce){
   .kol .nom-row{transition:none}
 }
