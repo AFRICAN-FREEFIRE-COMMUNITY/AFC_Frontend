@@ -13,6 +13,10 @@
  * Each nominee's @handle opens their TikTok profile in a new tab so a judge can look at the work. The link sits
  * BESIDE the place button, never inside it, so opening a profile never places anybody.
  *
+ * Each nominee shows their face (the creator's one photo, kol_nominations.creator_photo_url; owner 12 Dec 2026:
+ * "build everything else left"), or their initial when no photo is set. Decorative (alt ""): the name beside it is
+ * what a screen reader reads.
+ *
  * Under the title, what the award means (awardsKol.nominate.awardHelp.<key>, the text the creators read). No counts:
  * a judge never sees how anybody else ranked.
  *
@@ -23,6 +27,20 @@ import { useTranslations } from "next-intl";
 import type { JudgingNominee } from "@/lib/kolJudging";
 
 import { KolIcon } from "./icons";
+
+// The first letter or digit of a name, for a nominee with no photo ("sᴄᴀʀʟᴇᴛᴛ" folds to "S").
+function initial(name: string) {
+  const first = Array.from(name.normalize("NFKC")).find((ch) => /[\p{L}\p{N}]/u.test(ch));
+  return (first || "?").toUpperCase();
+}
+
+function Face({ nominee }: { nominee: JudgingNominee }) {
+  if (nominee.photo) {
+    // eslint-disable-next-line @next/next/no-img-element -- API-host media, not in the next/image allow-list
+    return <img className="jdg-face" alt="" src={nominee.photo} width={40} height={40} loading="lazy" />;
+  }
+  return <span className="jdg-face jdg-initial" aria-hidden="true">{initial(nominee.name)}</span>;
+}
 
 export function KolJudgeAward({
   index,
@@ -100,8 +118,11 @@ export function KolJudgeAward({
                 {points[i] !== undefined && <span className="pt">{t("judge.worth", { points: points[i] })}</span>}
               </span>
               <span className="jdg-who">
-                <span className="nm">{n.name}</span>
-                {profile(n)}
+                <Face nominee={n} />
+                <span className="jdg-id">
+                  <span className="nm">{n.name}</span>
+                  {profile(n)}
+                </span>
               </span>
               {!readOnly && (
                 <span className="jdg-moves">
@@ -146,7 +167,12 @@ export function KolJudgeAward({
             {waiting.map((n) => (
               <li key={n.nominee_id} className="jdg-item">
                 {readOnly ? (
-                  <span className="jdg-pick ro">{n.name}</span>
+                  <span className="jdg-pick ro">
+                    <span className="jdg-pick-who">
+                      <Face nominee={n} />
+                      <span className="nm">{n.name}</span>
+                    </span>
+                  </span>
                 ) : (
                   <button
                     type="button"
@@ -154,7 +180,10 @@ export function KolJudgeAward({
                     onClick={() => onChange([...ranked, n.nominee_id])}
                     aria-label={t("judge.placeAs", { name: n.name, place: place(placed.length + 1) })}
                   >
-                    <span className="nm">{n.name}</span>
+                    <span className="jdg-pick-who">
+                      <Face nominee={n} />
+                      <span className="nm">{n.name}</span>
+                    </span>
                     <span className="nx" aria-hidden="true">{place(placed.length + 1)}</span>
                   </button>
                 )}

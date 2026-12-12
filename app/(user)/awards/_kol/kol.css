@@ -678,8 +678,12 @@ body:has(.kol){overflow-x:clip}
 .kol .jdg-place{grid-area:pl;display:grid;justify-items:center;min-width:54px}
 .kol .jdg-place .pl{font-family:var(--f-title);font-size:28px;line-height:1;color:var(--yel)}
 .kol .jdg-place .pt{font-size:12px;color:var(--muted);white-space:nowrap;margin-top:2px}
-.kol .jdg-who{grid-area:who;display:grid;min-width:0}
-.kol .jdg-who .nm{font-weight:700;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kol .jdg-who{grid-area:who;display:flex;align-items:center;gap:10px;min-width:0}
+.kol .jdg-id{display:grid;min-width:0}
+.kol .jdg-face{width:40px;height:40px;flex:none;border-radius:50%;object-fit:cover;background:var(--panel3)}
+.kol .jdg-initial{display:inline-grid;place-items:center;font-family:var(--f-title);font-size:18px;color:var(--muted)}
+.kol .jdg-pick-who{display:flex;align-items:center;gap:10px;min-width:0}
+.kol .jdg-id .nm{font-weight:700;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kol .jdg-tt{display:inline-flex;align-items:center;min-height:44px;color:var(--muted);font-size:13px;text-decoration:underline;text-underline-offset:3px;justify-self:start;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kol .jdg-tt:hover{color:var(--fg)}
 .kol .jdg-moves{grid-area:mv;display:flex;gap:6px}
@@ -691,7 +695,7 @@ body:has(.kol){overflow-x:clip}
 .kol .jdg-sub{font-family:var(--f-sub);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--fg);font-size:15px}
 .kol .jdg-list{list-style:none;display:grid;gap:6px;margin:0;padding:0}
 .kol .jdg-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding-right:14px;border-radius:10px;background:var(--panel2)}
-.kol .jdg-pick{min-height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:8px 14px;border-radius:10px;color:var(--fg);font-weight:700;min-width:0}
+.kol .jdg-pick{min-height:60px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:8px 14px;border-radius:10px;color:var(--fg);font-weight:700;min-width:0}
 .kol .jdg-pick:hover{background:var(--panel3)}
 .kol .jdg-pick .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kol .jdg-pick .nx{font-family:var(--f-sub);font-weight:700;color:var(--yel);font-size:15px;white-space:nowrap}

@@ -772,6 +772,13 @@
     "editName": "Edit name",
     "nameSave": "Save name",
     "renamed": "Renamed to {name}",
+    "addPhoto": "Add photo",
+    "changePhoto": "Change photo",
+    "removePhoto": "Remove photo",
+    "photoOf": "Photo of {name}",
+    "photoSaved": "Photo saved for {name}. Judges see it beside the name in every award.",
+    "photoRemoved": "Photo removed for {name}",
+    "photoNote": "A photo belongs to the creator, so it shows in every award they are in. It can change at any time, even after judging opens.",
     "cancel": "Cancel",
     "judgesTitle": "Judges",
     "addJudgeTitle": "Add a judge",
@@ -847,6 +854,9 @@
       "kol_handle_unavailable": "That person was taken out of the round.",
       "kol_round_missing": "This edition has no creators' round, so nobody can be added by handle.",
       "kol_bad_name": "Type a name.",
+      "kol_photo_required": "Choose a picture.",
+      "not_an_image": "That file is not a picture. Use a JPEG, PNG, WEBP, GIF or HEIC image.",
+      "image_too_large": "That picture is larger than 10 MB.",
       "kol_judging_bad_judge_ids": "Choose a judge first.",
       "kol_judging_missing": "Set judging up first."
     }

@@ -19,6 +19,12 @@ At release time `node ~/.claude/skills/versioning/scripts/release.mjs next` (or
 the merge commit. A version tag pushed with the wrong number is blocked before the push, and the tag
 workflow checks it again before it builds.
 
+## Unreleased
+
+### Added
+
+- KOL judges see each nominee's face (#671): a round photo beside the name on the judges' ranking, or their initial when none is set; admins add, change or remove a creator's photo on the Judges tab (one photo per creator, shown in every award they are in).
+
 ## v7.33.0 - 2026-12-12
 
 ### Added
