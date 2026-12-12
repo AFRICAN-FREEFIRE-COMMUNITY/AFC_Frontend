@@ -247,6 +247,11 @@ export const kolNominationsAdminApi = {
   // PATCH polls/admin/kol-nominations/<edition>/creators/<id>/ {active}
   setActive: async (edition: string, creatorId: number, active: boolean) =>
     (await axios.patch(admin(edition, `creators/${creatorId}/`), { active }, { headers: authHeaders() })).data,
+  // PATCH polls/admin/kol-nominations/<edition>/creators/<id>/ {name}: the creator's display name everywhere (#671:
+  // the Judges tab makes a nominee's name match Garena's nominee posts). 400 kol_bad_name when empty.
+  rename: async (edition: string, creatorId: number, name: string) =>
+    (await axios.patch<{ name: string }>(admin(edition, `creators/${creatorId}/`), { name }, { headers: authHeaders() }))
+      .data,
   // PATCH polls/admin/kol-nominations/<edition>/creators/<id>/ {merge_into}: a duplicate write-in's picks move to
   // the person it repeats (a ballot holding both keeps one), and the write-in leaves every ballot.
   merge: async (edition: string, creatorId: number, targetId: number) =>

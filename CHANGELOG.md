@@ -19,6 +19,16 @@ At release time `node ~/.claude/skills/versioning/scripts/release.mjs next` (or
 the merge commit. A version tag pushed with the wrong number is blocked before the push, and the tag
 workflow checks it again before it builds.
 
+## v7.33.0 - 2026-12-12
+
+### Added
+
+- Judges' vote for the KOL Awards (#671): each judge ranks the five nominees of every award with a personal link and code (no account), 1st worth 5 points down to 1 for 5th, and admins see the points and the panel's score out of 30. New page /awards/<edition>/judge (not indexed) and a Judges tab on /a/polls (NEW badge) for dates, nominees, judges, codes, invitation emails, results and the CSV.
+
+### Security
+
+- cross-spawn and ws patched through same-major overrides (dev tooling; advisories published since the last release).
+
 ## v7.32.0 - 2026-11-28
 
 ### Added
