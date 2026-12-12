@@ -65,6 +65,8 @@ import { pollsApi, type AwardsEdition, type PollCard } from "@/lib/polls";
 import { isPartnerOnlyUser } from "@/lib/adminRoles";
 import { GARENA_ACCESS_SINCE, KOL_METRICS_SINCE, kolNominationsAdminApi, type NominationEdition } from "@/lib/kolNominations";
 import { AwardsMetrics } from "./_components/AwardsMetrics";
+import { KOL_JUDGES_SINCE } from "@/lib/kolJudging";
+import { KolJudgesAdmin } from "./_components/KolJudgesAdmin";
 import { KolNominationsAdmin } from "./_components/KolNominationsAdmin";
 import { KolNominationsMetrics } from "./_components/KolNominationsMetrics";
 
@@ -133,9 +135,17 @@ export default function AdminPollsPage() {
               {t("tabs.metrics")}
               <NewBadge since={KOL_METRICS_SINCE} />
             </TabsTrigger>
+            {/* The KOL judges' vote (inbox #671): KolJudgesAdmin.tsx. */}
+            <TabsTrigger value="judges" className="gap-2">
+              {t("tabs.judges")}
+              <NewBadge since={KOL_JUDGES_SINCE} />
+            </TabsTrigger>
           </TabsList>
           <TabsContent value="round" className="mt-6">
             <KolNominationsAdmin editions={kolEditions} />
+          </TabsContent>
+          <TabsContent value="judges" className="mt-6">
+            <KolJudgesAdmin editions={kolEditions} />
           </TabsContent>
           <TabsContent value="metrics" className="mt-6">
             <KolNominationsMetrics editions={kolEditions} />
@@ -174,6 +184,13 @@ export default function AdminPollsPage() {
               <NewBadge since="2026-11-26" />
             </TabsTrigger>
           )}
+          {/* The KOL judges' vote (inbox #671): KolJudgesAdmin.tsx. */}
+          {isAdmin && (
+            <TabsTrigger value="judges" className="gap-2">
+              {t("tabs.judges")}
+              <NewBadge since={KOL_JUDGES_SINCE} />
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="polls" className="mt-6 space-y-4">
@@ -201,6 +218,12 @@ export default function AdminPollsPage() {
         {isAdmin && (
           <TabsContent value="nominations" className="mt-6">
             <KolNominationsAdmin editions={editions} />
+          </TabsContent>
+        )}
+
+        {isAdmin && (
+          <TabsContent value="judges" className="mt-6">
+            <KolJudgesAdmin editions={editions} />
           </TabsContent>
         )}
       </Tabs>
