@@ -735,7 +735,7 @@
     }
   },
   "kolJudge": {
-    "intro": "The panel of judges ranks the five nominees of every award with a personal link and code each (no account). 1st is worth 5 points down to 1 for 5th. A judge's ranking counts once all six awards are fully ranked. Judges never see each other or any count; admins see everything here.",
+    "intro": "The panel of judges ranks the five nominees of every award with a personal link and code each (no account). 1st is worth 5 points down to 1 for 5th. Every place a judge fills counts, even if they do not finish. Judges never see each other or any count; admins see everything here.",
     "pickEdition": "KOL edition",
     "noEdition": "No KOL Awards edition yet. Create one with the Detty Royale theme first.",
     "datesTitle": "Judging dates",
@@ -794,7 +794,7 @@
     "colEmailed": "Invitation",
     "colOn": "On the panel",
     "notStarted": "Not started",
-    "awardsDone": "{done} of {total} awards",
+    "awardsDone": "{done} of {total} awards fully ranked",
     "counts": "Counts",
     "never": "Never",
     "noCode": "No code yet",
@@ -821,7 +821,8 @@
     "switchedOn": "{name} is back on the panel. Make them a new code.",
     "switchedOff": "{name} is off the panel: their code stopped and their ranking left the results.",
     "resultsTitle": "Results",
-    "resultsNote": "{n, plural, =0 {No judge's ranking counts yet.} one {# judge's ranking counts.} other {# judges' rankings count.}} Score out of {share} = points / (5 x counted judges) x {share}. Equal points share a place.",
+    "awardJudges": "{n, plural, =0 {No judge has ranked here yet.} one {Scored over # judge.} other {Scored over # judges.}}",
+    "resultsNote": "{n, plural, =0 {No judge has ranked anybody yet.} one {# judge's picks count.} other {# judges' picks count.}} Score out of {share} = points / (5 x the judges who ranked in that award) x {share}. A nominee a judge left out gets no points from that judge. Equal points share a place.",
     "download": "Download the results (CSV)",
     "colPlace": "Place",
     "colNominee": "Nominee",

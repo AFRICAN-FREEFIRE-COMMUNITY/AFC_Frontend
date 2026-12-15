@@ -7,8 +7,8 @@ import { authHeaders } from "@/lib/http";
  *
  * Garena's process decides each KOL Award winner as the numbers 40, the fans 30 and a panel of five BLIND judges 30.
  * Owner's picks: each judge RANKS ALL FIVE nominees in every award (1st is worth 5 points down to 1 for 5th: the
- * server's `points`), with a personal link and code, no AFC account. A ranking COUNTS only once every award has all
- * five placed (`complete`). Backend: AFC-B afc_polls/kol_judging.py (read its header for the shape). Design:
+ * server's `points`), with a personal link and code, no AFC account. EVERY PLACE A JUDGE FILLS COUNTS, from an
+ * unfinished ballot too (owner, 15 Dec 2026, #674); `complete` is progress only. Backend: AFC-B afc_polls/kol_judging.py (read its header for the shape). Design:
  * WEBSITE/tasks/kol-judges-design-2026-12-11.md.
  *
  * TWO DOORS, TWO WAYS OF KNOWING WHO IS ASKING (the creators' round's pattern, lib/kolNominations.ts)
@@ -100,13 +100,14 @@ export type JudgingResultRow = Omit<JudgingNominee, "photo"> & {
   points: number;
   firsts: number;
   average_place: number | null;
-  // points / (5 x counted judges) x panel_share; 0 when no judge counts yet.
+  // points / (5 x the award's `judges`) x panel_share; 0 when no judge ranked in it yet.
   panel_score: number;
   // by points only: equal points share a place (ties are shown as ties).
   place: number;
 };
 
-export type JudgingResult = { question_id: number; name: string; key: string; nominees: JudgingResultRow[] };
+// judges: how many judges placed somebody in THIS award, what its scores are worked out over.
+export type JudgingResult = { question_id: number; name: string; key: string; judges: number; nominees: JudgingResultRow[] };
 
 export type JudgingAdminJudge = {
   judge_id: number;
@@ -117,7 +118,7 @@ export type JudgingAdminJudge = {
   code_id: number | null;
   last_used_at: string | null;
   awards_done: number;
-  // the ranking counts: active, and every award fully ranked
+  // their picks count: active, and at least one nominee placed
   counts: boolean;
   // that judge's ranking, {"<question_id>": [nominee_id, ...] best first} (admins only, for Garena's file)
   ranks: Record<string, number[]>;

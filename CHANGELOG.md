@@ -19,6 +19,12 @@ At release time `node ~/.claude/skills/versioning/scripts/release.mjs next` (or
 the merge commit. A version tag pushed with the wrong number is blocked before the push, and the tag
 workflow checks it again before it builds.
 
+## v7.35.0 - 2026-12-15
+
+### Changed
+
+- KOL judges' scores (#674): every place a judge fills now counts, even if they do not finish all six awards. The judge's page says so, and the Judges tab shows how many judges each award is scored over.
+
 ## v7.34.0 - 2026-12-13
 
 ### Added

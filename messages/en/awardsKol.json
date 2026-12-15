@@ -505,7 +505,7 @@
       "help": "No code? Ask the person who sent you your invitation to judge."
     },
     "hi": "Hi {name}.",
-    "intro": "In each of the six awards, rank all five nominees from 1st to 5th. 1st is worth {top} points and 5th is worth {bottom}. Your ranking counts once all six awards are fully ranked, and no other judge ever sees it.",
+    "intro": "In each of the six awards, rank all five nominees from 1st to 5th. 1st is worth {top} points and 5th is worth {bottom}. Every place you fill counts, so please rank all six awards. A nominee you leave out gets no points from you. No other judge ever sees your ranking.",
     "until": "Your ranking saves as you go. You can change it until <date></date>.",
     "untilNoDate": "Your ranking saves as you go. You can change it until judging closes.",
     "notOpen": "Judging opens <date></date>. You can look at the nominees, but nothing can be ranked yet.",
@@ -531,9 +531,9 @@
     "saved": "Saved <time></time>",
     "saveError": "Your last change was not saved. Try again.",
     "save": "Save my ranking",
-    "progress": "{done} of {total} awards ranked. Your ranking counts once every award is fully ranked.",
+    "progress": "{done} of {total} awards fully ranked. Every place you fill counts.",
     "nextEmpty": "Next award to rank",
-    "counts": "All {total} awards are ranked: your ranking counts.",
+    "counts": "All {total} awards are fully ranked.",
     "errors": {
       "kol_code_wrong": "That code does not open a ranking. Check it and try again.",
       "kol_code_too_many": "Too many wrong codes. Try again in 15 minutes.",

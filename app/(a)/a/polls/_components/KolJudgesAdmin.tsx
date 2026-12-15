@@ -18,9 +18,9 @@
  *      Locked once judging opens, so a ranking never points at a removed nominee.
  *   3. JUDGES: add (name, email, WhatsApp), make a code, copy the code or the ready message (read back from the
  *      server's sealed copy, never kept in the page), email the invitation (the creators' paced sender), switch a
- *      judge off (their code stops and their ranking leaves the results). Progress per judge: not started, n of 6,
- *      Counts.
- *   4. RESULTS per award: place (equal points share one), points (5 / 4 / 3 / 2 / 1 over the counted rankings),
+ *      judge off (their code stops and their ranking leaves the results). Progress per judge: not started, or Counts
+ *      with how many awards are fully ranked (every place a judge fills counts, #674).
+ *   4. RESULTS per award, over the judges who ranked in it: place (equal points share one), points (5 / 4 / 3 / 2 / 1),
  *      times ranked 1st, average place, score out of 30; each judge's ranking (admins only); the CSV for Garena.
  *
  * The numbers (points per place, the 30) come from the server's answer (`points`, `panel_share`), never from here.
@@ -651,10 +651,14 @@ export function KolJudgesAdmin({ editions }: { editions: Pick<AwardsEdition, "sl
                           )}
                         </TableCell>
                         <TableCell className="p-2">
-                          {j.counts ? (
-                            <Badge variant="outline" className="rounded-full px-2 py-0.5 text-xs text-primary">{t("kolJudge.counts")}</Badge>
-                          ) : j.awards_done > 0 || Object.values(j.ranks).some((ids) => ids.length) ? (
-                            t("kolJudge.awardsDone", { done: j.awards_done, total: awardTotal })
+                          {j.counts || Object.values(j.ranks).some((ids) => ids.length) ? (
+                            <span className="flex flex-wrap items-center gap-2">
+                              {/* a switched-off judge has a ranking that does not count */}
+                              {j.counts && (
+                                <Badge variant="outline" className="rounded-full px-2 py-0.5 text-xs text-primary">{t("kolJudge.counts")}</Badge>
+                              )}
+                              {t("kolJudge.awardsDone", { done: j.awards_done, total: awardTotal })}
+                            </span>
                           ) : (
                             <span className="text-muted-foreground">{t("kolJudge.notStarted")}</span>
                           )}
@@ -721,6 +725,7 @@ export function KolJudgesAdmin({ editions }: { editions: Pick<AwardsEdition, "sl
                   <Card key={award.question_id} className="min-w-0 bg-card rounded-md py-6 shadow-sm">
                     <CardContent className="space-y-2">
                       <p className="text-sm font-semibold text-foreground">{award.name}</p>
+                      <p className="text-xs text-muted-foreground">{t("kolJudge.awardJudges", { n: award.judges })}</p>
                       <div className="overflow-x-auto">
                         <Table className="text-xs">
                           <TableHeader>
@@ -737,8 +742,8 @@ export function KolJudgesAdmin({ editions }: { editions: Pick<AwardsEdition, "sl
                             {award.nominees.map((row) => (
                               <TableRow key={row.nominee_id}>
                                 <TableCell className="p-2 font-semibold tabular-nums text-foreground">
-                                  {/* no place before any ranking counts: five 0-point nominees are not five firsts */}
-                                  {data.counted > 0 ? `#${row.place}` : ""}
+                                  {/* no place before anybody ranked here: five 0-point nominees are not five firsts */}
+                                  {award.judges > 0 ? `#${row.place}` : ""}
                                 </TableCell>
                                 <TableCell className="p-2">
                                   <span className="font-medium text-foreground">{row.name}</span>
@@ -780,7 +785,7 @@ export function KolJudgesAdmin({ editions }: { editions: Pick<AwardsEdition, "sl
                         <TableRow key={j.judge_id}>
                           <TableCell className="p-2 align-top">
                             <span className="font-medium text-foreground">{j.name}</span>
-                            <span className="block text-muted-foreground">{j.counts ? t("kolJudge.counts") : t("kolJudge.awardsDone", { done: j.awards_done, total: awardTotal })}</span>
+                            <span className="block text-muted-foreground">{t("kolJudge.awardsDone", { done: j.awards_done, total: awardTotal })}</span>
                           </TableCell>
                           {data.awards.map((a) => (
                             <TableCell key={a.question_id} className="p-2 align-top">
