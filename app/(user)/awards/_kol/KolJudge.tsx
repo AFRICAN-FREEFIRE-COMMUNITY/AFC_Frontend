@@ -14,7 +14,7 @@
  *
  * THE RANKING: six awards, each judge places all five nominees 1st to 5th (KolJudgeAward). Nothing is ranked until
  * the judge places it. Every change saves by itself SAVE_DELAY_MS after the last one, and on "Save my ranking"; the
- * server keeps partial awards, but the ranking COUNTS only once every award is fully ranked (the bar says which).
+ * server keeps partial awards, but every place filled COUNTS (#674); the bar says which awards are still short.
  * Not open yet or closed: everything shows, nothing can change; a save refused because the round turned reloads the
  * page read only.
  *
