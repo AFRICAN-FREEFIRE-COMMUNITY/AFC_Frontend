@@ -1,16 +1,16 @@
 {
   "organizer-results": {
     "en": {
-      "desktop": 17,
-      "phone": 12.6
+      "desktop": 17.3,
+      "phone": 13.1
     },
     "fr": {
-      "desktop": 17,
-      "phone": 13.4
+      "desktop": 17.4,
+      "phone": 13.5
     },
     "pt": {
-      "desktop": 16.7,
-      "phone": 13.9
+      "desktop": 17.4,
+      "phone": 13.2
     }
   },
   "register-tournament": {
