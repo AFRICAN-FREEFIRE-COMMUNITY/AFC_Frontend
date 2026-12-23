@@ -159,8 +159,35 @@ import { eventPermissions, useOrganizer, type CoOrganizerGrant } from "../../../
 // View + edit-results surface (same imports the admin [id] page uses).
 import { MatchMethodSelectionStep } from "@/app/(a)/a/leaderboards/_components/MatchMethodSelectionStep";
 // Picks the previous map's saved stats for the lineup carry-forward. Pure and tested.
-import { previousMatchStats } from "@/lib/resultEntry";
+import {
+  buildEditTeamResults,
+  previousMatchStats,
+  someMapsTeamOnly,
+  withMapModes,
+  type EditPlayerGroup,
+} from "@/lib/resultEntry";
+
+// Re-saving a map's SAVED stats (adjustments, scoring change): the per-team player groups the shared
+// edit body is built from (lib/resultEntry.ts buildEditTeamResults, inbox #684). Saved player rows are
+// only ever the players who played, so each is played.
+function savedPlayerGroups(stats: any[]): EditPlayerGroup[] {
+  return stats.map((stat: any) => ({
+    teamId: stat.tournament_team_id ?? 0,
+    players: (stat.players ?? []).map((p: any) => ({
+      player_id: p.player_id,
+      kills: p.kills ?? 0,
+      damage: p.damage ?? 0,
+      assists: p.assists ?? 0,
+      played: true,
+    })),
+  }));
+}
 import { ManualMatchResultStep } from "@/app/(a)/a/leaderboards/_components/ManualMatchResultStep";
+// Per-map "Team results only" switch (inbox #684), mounted in the Match Results grid.
+import {
+  MapTeamOnlySwitch,
+  type MapTeamOnlyFields,
+} from "@/app/(a)/a/leaderboards/_components/MapTeamOnlySwitch";
 import { FileUploadStep } from "@/app/(a)/a/leaderboards/_components/FileUploadStep";
 import { ImageUploadStep } from "@/app/(a)/a/leaderboards/_components/ImageUploadStep";
 // Single-map OCR review flow (owner 2026-07-04 organizer parity): the SAME two-step upload the
@@ -410,6 +437,8 @@ export default function OrganizerEventLeaderboardPage({
   const tGameFiles = useTranslations("gameFiles");
   const tBoardStats = useTranslations("boardStats");
   const tKills = useTranslations("killStats");
+  // Team-only results copy (inbox #684): the note on the player standings.
+  const tEntry = useTranslations("resultEntry");
 
   // Co-organized (owner 2026-09-13): the inviting org's grant when this org does not own the
   // event (null on its own events). Every gate below is the EFFECTIVE permission: the grant AND
@@ -524,6 +553,8 @@ export default function OrganizerEventLeaderboardPage({
     >
   >(new Map());
   const [gridMatchId, setGridMatchId] = useState<number | null>(null);
+  // Per-map "Team results only" answers since the last load (inbox #684); see currentGroup below.
+  const [mapModes, setMapModes] = useState<Record<number, MapTeamOnlyFields>>({});
   const [gridEditRows, setGridEditRows] = useState<
     Record<number, GridEditRow[]>
   >({});
@@ -632,6 +663,7 @@ export default function OrganizerEventLeaderboardPage({
       );
       const data = await res.json();
       setEventData(data);
+      setMapModes({});
 
       const slug = data.event_slug ?? data.slug ?? "";
       if (slug) setEventSlug(slug);
@@ -865,8 +897,20 @@ export default function OrganizerEventLeaderboardPage({
   // runs as a bracket, not BR groups/lobbies, so it has no groups/matches to edit here. Show a note
   // pointing to the event-page bracket instead of the empty BR group/match editors below.
   const isCsStage = isClashSquadFormat(currentStage?.stage_format);
-  const currentGroup = currentStage?.groups?.find(
-    (g: any) => g.group_id.toString() === selectedGroupId,
+  // The map switch's answers (inbox #684) laid over the shown group's maps: the grid, its map switch
+  // and every save builder read the group from here, so a map changes mode at once. Kept out of
+  // eventData on purpose: the grid re-seeds every map whenever eventData changes, which would drop
+  // unsaved edits on the other maps. A reload of eventData clears them (the server has the answer).
+  const currentGroup = withMapModes(
+    currentStage?.groups?.find((g: any) => g.group_id.toString() === selectedGroupId),
+    mapModes,
+  );
+  // Any map in the whole event scored from team results only (inbox #684): the event-wide MVPs and
+  // Top Killers tabs say those maps add no player stats. The switch answers are laid on as above.
+  const eventHasTeamOnlyMaps = someMapsTeamOnly(
+    (eventData?.stages ?? []).flatMap((s: any) =>
+      (s.groups ?? []).flatMap((g: any) => withMapModes(g, mapModes).matches ?? []),
+    ),
   );
   const currentMatch = currentGroup?.matches?.find(
     (m: any) => m.match_id.toString() === selectedMatchId,
@@ -1278,16 +1322,13 @@ export default function OrganizerEventLeaderboardPage({
         };
       } else {
         endpoint = `${env.NEXT_PUBLIC_BACKEND_API_URL}/events/edit-match-result/`;
+        // The shared body (inbox #684): a team-only map re-sends its typed team totals, which
+        // `players: r.players` alone dropped to 0.
         body = {
           match_id: firstMatch.match_id,
-          results: updatedRows.map((r) => ({
-            tournament_team_id: r.id,
-            placement: r.placement,
-            played: r.played,
-            bonus_points: r.bonus_points,
-            penalty_points: r.penalty_points,
-            players: r.players,
-          })),
+          results: buildEditTeamResults(updatedRows, savedPlayerGroups(stats), {
+            teamOnly: Boolean(firstMatch.team_results_only),
+          }),
         };
       }
 
@@ -1370,16 +1411,12 @@ export default function OrganizerEventLeaderboardPage({
       };
     } else {
       endpoint = `${env.NEXT_PUBLIC_BACKEND_API_URL}/events/edit-match-result/`;
+      // The shared body (inbox #684): a team-only map re-sends its typed team totals.
       body = {
         match_id: matchId,
-        results: updatedRows.map((r) => ({
-          tournament_team_id: r.id,
-          placement: r.placement,
-          played: r.played,
-          bonus_points: r.bonus_points,
-          penalty_points: r.penalty_points,
-          players: r.players,
-        })),
+        results: buildEditTeamResults(updatedRows, savedPlayerGroups(stats), {
+          teamOnly: Boolean(match.team_results_only),
+        }),
       };
     }
 
@@ -1481,31 +1518,15 @@ export default function OrganizerEventLeaderboardPage({
       };
     }
 
-    const groups = gridPlayerGroups[matchId] ?? [];
+    // The shared body (lib/resultEntry.ts, inbox #684): exactly what this builder sent before, plus
+    // team totals on a team-only map.
+    const gridMatch = currentGroup?.matches?.find((m: any) => m.match_id === matchId);
     return {
       endpoint: `${env.NEXT_PUBLIC_BACKEND_API_URL}/events/edit-match-result/`,
       body: {
         match_id: matchId,
-        results: rows.map((r) => {
-          const teamGroup = groups.find((g) => g.teamId === r.id);
-          return {
-            tournament_team_id: r.id,
-            // RAW placement (see the solo branch above); counts collapse a blank box to 0.
-            placement: r.placement,
-            played: r.played,
-            bonus_points: scoreOrZero(r.bonus_points),
-            penalty_points: scoreOrZero(r.penalty_points),
-            // Only the players who actually played this map (squad rules cap a match at 4 played).
-            players: (teamGroup?.players ?? [])
-              .filter((p) => p.played)
-              .map((p) => ({
-                user_id: p.player_id,
-                kills: scoreOrZero(p.kills),
-                damage: scoreOrZero(p.damage),
-                assists: scoreOrZero(p.assists),
-                played: true,
-              })),
-          };
+        results: buildEditTeamResults(rows, gridPlayerGroups[matchId] ?? [], {
+          teamOnly: Boolean(gridMatch?.team_results_only),
         }),
       },
     };
@@ -1950,6 +1971,9 @@ export default function OrganizerEventLeaderboardPage({
     player: t("eventLeaderboard.table.player"),
     placement: t("eventLeaderboard.matchResults.placement"),
     kills: t("eventLeaderboard.table.kills"),
+    teamKills: t("eventLeaderboard.matchResults.teamKills"),
+    teamOnlyNote: t("eventLeaderboard.matchResults.teamOnlyNote"),
+    openRosterNote: t("eventLeaderboard.matchResults.openRosterNote"),
     bonusPts: t("eventLeaderboard.matchResults.bonusPts"),
     penaltyPts: t("eventLeaderboard.matchResults.penaltyPts"),
     played: t("eventLeaderboard.matchResults.played"),
@@ -2432,6 +2456,11 @@ export default function OrganizerEventLeaderboardPage({
 
                 {/* ── Player Leaderboard ── */}
                 <TabsContent value="player" className="mt-4">
+                  {/* Maps scored from team results only add no player rows (inbox #684): say so
+                      above the player standings of this group, so a missing player is explained. */}
+                  {someMapsTeamOnly(currentGroup?.matches) && (
+                    <p className="mb-3 text-xs text-muted-foreground">{tEntry("labels.teamOnlyMapsNote")}</p>
+                  )}
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -2839,6 +2868,19 @@ export default function OrganizerEventLeaderboardPage({
                   redoingAllMaps={gridRedoingAll}
                   canEdit={canUploadResults}
                   labels={matchGridLabels}
+                  // Team-only switch for the picked map (inbox #684): team battle royale maps only.
+                  // Same component and same mapModes overlay as the admin edit page.
+                  mapModeSlot={
+                    detailsParticipantType === "team" && !isCsStage && gridCurrentMatch ? (
+                      <MapTeamOnlySwitch
+                        match={gridCurrentMatch}
+                        canEdit={canUploadResults}
+                        onChanged={(matchId, fields) =>
+                          setMapModes((prev) => ({ ...prev, [matchId]: fields }))
+                        }
+                      />
+                    ) : null
+                  }
                 />
                 {/* Stored evidence for the selected map (owner 2026-07-07): retained .log result
                     file(s) + OCR/manual screenshots for later re-checking. Renders nothing when the
@@ -3034,11 +3076,17 @@ export default function OrganizerEventLeaderboardPage({
 
                   {/* ── MVPs ── event-scoped; the scope bar can COMBINE across selected stages/groups. */}
                   <TabsContent value="mvp" className="mt-4">
+                    {eventHasTeamOnlyMaps && (
+                    <p className="mb-3 text-xs text-muted-foreground">{tEntry("labels.teamOnlyMapsEventNote")}</p>
+                  )}
                     <MvpTab eventId={eventId} organizationId={organizationId} />
                   </TabsContent>
 
                   {/* ── Top Killers ── event-scoped players by summed kills (same combine + download bar). */}
                   <TabsContent value="top_killers" className="mt-4">
+                    {eventHasTeamOnlyMaps && (
+                    <p className="mb-3 text-xs text-muted-foreground">{tEntry("labels.teamOnlyMapsEventNote")}</p>
+                  )}
                     <TopKillersTab eventId={eventId} organizationId={organizationId} />
                   </TabsContent>
 

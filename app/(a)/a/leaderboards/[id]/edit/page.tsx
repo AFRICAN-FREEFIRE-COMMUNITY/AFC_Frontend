@@ -100,6 +100,9 @@ import {
   scoreOrZero,
   type ScoreValue,
 } from "@/lib/scoreInput";
+// Team-only maps (inbox #684): the one edit-match-result body every editor shares.
+import { buildEditTeamResults, someMapsTeamOnly, withMapModes } from "@/lib/resultEntry";
+import { useTranslations } from "next-intl";
 import { useAuth } from "@/contexts/AuthContext";
 import { FullLoader } from "@/components/Loader";
 // The address is the event's slug (owner rule R22); every endpoint below takes the numeric id,
@@ -119,6 +122,10 @@ import { toast } from "sonner";
 import { WatchTag } from "@/components/WatchTag";
 import { watchlistApi } from "@/lib/watchlist";
 import { ManualMatchResultStep } from "../../_components/ManualMatchResultStep";
+// Per-map "Team results only" switch (inbox #684), mounted in the Match Results grid below.
+import { MapTeamOnlySwitch, type MapTeamOnlyFields } from "../../_components/MapTeamOnlySwitch";
+// Team results from a spreadsheet (inbox #684), on the Upload tab beside the screenshot bulk upload.
+import { TeamSheetUploadDialog } from "../../_components/TeamSheetUploadDialog";
 import { MatchMethodSelectionStep } from "../../_components/MatchMethodSelectionStep";
 import { FileUploadStep } from "../../_components/FileUploadStep";
 // "Upload all maps (.log)" - multi-map match-log upload (per-file map pick + review + apply),
@@ -199,6 +206,10 @@ interface MatchData {
   match_map: string;
   stats: RawStat[];
   scoring_settings?: MatchScoringSettings;
+  // Team-only results (inbox #684), resolved per map by the server's team_only.py.
+  team_results_only?: boolean;
+  team_results_only_own?: boolean | null;
+  team_results_only_source?: string | null;
 }
 
 interface OverallEntry {
@@ -318,6 +329,8 @@ export default function EditLeaderboardPage({
 }) {
   const resolvedParams = use(params);
   const { id: ref } = resolvedParams;
+  // Words for the team-only additions (inbox #684); the rest of this admin page predates i18n.
+  const tEntry = useTranslations("resultEntry");
   const { id, slug: eventAddress } = useEventRef(ref, (slug) => `/a/leaderboards/${slug}/edit`);
   const { token } = useAuth();
 
@@ -376,6 +389,8 @@ export default function EditLeaderboardPage({
 
   // Match editing
   const [selectedMatchId, setSelectedMatchId] = useState<number | null>(null);
+  // Per-map "Team results only" answers since the last load (inbox #684); see currentGroup below.
+  const [mapModes, setMapModes] = useState<Record<number, MapTeamOnlyFields>>({});
   const [editRows, setEditRows] = useState<Record<number, EditRow[]>>({});
   // Team player rows: matchId → TeamPlayerGroup[]
   const [playerGroups, setPlayerGroups] = useState<
@@ -459,6 +474,7 @@ export default function EditLeaderboardPage({
         throw new Error(data.message || data.detail || "Failed to fetch data");
       }
       setEventData(data);
+      setMapModes({});
       setParticipantType(data.participant_type === "solo" ? "solo" : "team");
 
       const slug = data.event_slug ?? data.slug ?? "";
@@ -713,8 +729,20 @@ export default function EditLeaderboardPage({
   // bracket on the event page (mounted there via H2HBracketCard). Mirrors the same guard
   // added to the organizer leaderboard page and the public TournamentStructure.
   const isCsStage = isClashSquadFormat(currentStage?.stage_format);
-  const currentGroup = currentStage?.groups?.find(
-    (g: any) => g.group_id.toString() === selectedGroupId,
+  // The map switch's answers (inbox #684) laid over the shown group's maps: the grid, its map switch
+  // and every save builder read the group from here, so a map changes mode at once. Kept out of
+  // eventData on purpose: the grid re-seeds every map whenever eventData changes, which would drop
+  // unsaved edits on the other maps. A reload of eventData clears them (the server has the answer).
+  const currentGroup = withMapModes(
+    currentStage?.groups?.find((g: any) => g.group_id.toString() === selectedGroupId),
+    mapModes,
+  );
+  // Any map in the whole event scored from team results only (inbox #684): the event-wide MVPs and
+  // Top Killers tabs say those maps add no player stats. The switch answers are laid on as above.
+  const eventHasTeamOnlyMaps = someMapsTeamOnly(
+    (eventData?.stages ?? []).flatMap((s: any) =>
+      (s.groups ?? []).flatMap((g: any) => withMapModes(g, mapModes).matches ?? []),
+    ),
   );
   const groupMatches: MatchData[] = currentGroup?.matches ?? [];
   const currentRows =
@@ -818,35 +846,16 @@ export default function EditLeaderboardPage({
       };
     }
 
-    const groups = playerGroups[matchId] ?? [];
+    // The shared body (lib/resultEntry.ts buildEditTeamResults, inbox #684): exactly what this
+    // builder sent before (only the players who played, by user_id; the 2026-06-15 rule is
+    // documented there), plus team totals on a team-only map.
+    const thisMap = (currentGroup?.matches ?? []).find((m: MatchData) => m.match_id === matchId);
     return {
       endpoint: `${env.NEXT_PUBLIC_BACKEND_API_URL}/events/edit-match-result/`,
       body: {
         match_id: matchId,
-        results: rows.map((r) => {
-          const teamGroup = groups.find((g) => g.teamId === r.id);
-          return {
-            tournament_team_id: r.id,
-            placement: r.placement,
-            played: r.played,
-            bonus_points: scoreOrZero(r.bonus_points),
-            penalty_points: scoreOrZero(r.penalty_points),
-            // Send ONLY the players who actually played this map. Squad rules cap a match at
-            // 4 played players, and persisting not-played substitutes (played=false) would
-            // also make them reappear as "played" on the next load (the details API carries
-            // no per-player played flag, so a re-seeded sub looks played again). Omitting them
-            // keeps the payload within the cap and makes re-saving idempotent. The admin's
-            // per-player "Played" checkboxes drive who is included. (bug fix 2026-06-15)
-            players: (teamGroup?.players ?? [])
-              .filter((p) => p.played)
-              .map((p) => ({
-                user_id: p.player_id,
-                kills: scoreOrZero(p.kills),
-                damage: scoreOrZero(p.damage),
-                assists: scoreOrZero(p.assists),
-                played: true,
-              })),
-          };
+        results: buildEditTeamResults(rows, playerGroups[matchId] ?? [], {
+          teamOnly: Boolean(thisMap?.team_results_only),
         }),
       },
     };
@@ -1197,24 +1206,14 @@ export default function EditLeaderboardPage({
           })),
         };
       } else {
-        const groups = playerGroups[firstMatchId] ?? [];
+        // The shared body (inbox #684). This path used to send `player_id` (the server reads
+        // `user_id`, so the player rows lost their names) and NO bonus or penalty, so the
+        // adjustment it exists to save was wiped along with the map's existing bonus and penalty.
         endpoint = `${env.NEXT_PUBLIC_BACKEND_API_URL}/events/edit-match-result/`;
         body = {
           match_id: firstMatchId,
-          results: updatedRows.map((r) => {
-            const teamGroup = groups.find((g) => g.teamId === r.id);
-            return {
-              tournament_team_id: r.id,
-              placement: r.placement,
-              played: r.played,
-              players: (teamGroup?.players ?? []).map((p) => ({
-                player_id: p.player_id,
-                kills: scoreOrZero(p.kills),
-                damage: scoreOrZero(p.damage),
-                assists: scoreOrZero(p.assists),
-                played: p.played,
-              })),
-            };
+          results: buildEditTeamResults(updatedRows, playerGroups[firstMatchId] ?? [], {
+            teamOnly: Boolean(groupMatches[0]?.team_results_only),
           }),
         };
       }
@@ -1520,11 +1519,17 @@ export default function EditLeaderboardPage({
 
         {/* ── MVPs Tab: event-scoped; the scope bar can COMBINE across selected stages/groups. ── */}
         <TabsContent value="mvp" className="mt-4">
+          {eventHasTeamOnlyMaps && (
+            <p className="mb-3 text-xs text-muted-foreground">{tEntry("labels.teamOnlyMapsEventNote")}</p>
+          )}
           <MvpTab eventId={id} organizationId={eventData?.organization_id ?? null} />
         </TabsContent>
 
         {/* ── Top Killers Tab: event-scoped players by summed kills (same combine + download bar). ── */}
         <TabsContent value="top_killers" className="mt-4">
+          {eventHasTeamOnlyMaps && (
+            <p className="mb-3 text-xs text-muted-foreground">{tEntry("labels.teamOnlyMapsEventNote")}</p>
+          )}
           <TopKillersTab eventId={id} organizationId={eventData?.organization_id ?? null} />
         </TabsContent>
 
@@ -1539,6 +1544,24 @@ export default function EditLeaderboardPage({
           <MatchResultsGrid
             participantType={participantType}
             groupMatches={groupMatches}
+            labels={{
+              teamKills: tEntry("labels.teamKills"),
+              teamOnlyNote: tEntry("labels.teamOnlyNote"),
+              openRosterNote: tEntry("labels.openRosterNote"),
+            }}
+            // Team-only switch for the picked map (inbox #684): team battle royale maps only, never
+            // solo or Clash Squad. Its answer goes into mapModes (see currentGroup), so the grid's
+            // columns and both save builders switch mode at once, without reloading the event.
+            mapModeSlot={
+              participantType === "team" && !isCsStage && currentMatch ? (
+                <MapTeamOnlySwitch
+                  match={currentMatch}
+                  onChanged={(matchId, fields) =>
+                    setMapModes((prev) => ({ ...prev, [matchId]: fields }))
+                  }
+                />
+              ) : null
+            }
             selectedMatchId={selectedMatchId}
             onSelectMatch={setSelectedMatchId}
             currentRows={currentRows}
@@ -1738,6 +1761,17 @@ export default function EditLeaderboardPage({
             </Card>
           ) : (
             <>
+              {/* Team results from a spreadsheet (inbox #684): team battle royale groups only. */}
+              {participantType === "team" && !isCsStage && currentGroup && (
+                <TeamSheetUploadDialog
+                  groupId={currentGroup.group_id}
+                  groupName={currentGroup.group_name}
+                  apiBase={env.NEXT_PUBLIC_BACKEND_API_URL}
+                  token={token}
+                  onSaved={fetchData}
+                />
+              )}
+
               {/* Bulk: upload screenshots for several maps at once (this group). */}
               <GroupBulkUploadPanel
                 matches={groupMatches.map((m) => ({

@@ -95,5 +95,7 @@
     }
   },
   "openRoster": "Open roster",
-  "openRosterDesc": "Teams may field any AFC player, not only their own members. This event will not count toward rankings or tiers, and results are entered per team."
+  "openRosterDesc": "Teams may field any AFC player, not only their own members. This event will not count toward rankings or tiers, and results are entered per team.",
+  "teamResultsOnly": "Team results only",
+  "teamResultsOnlyDesc": "Score every map from each team's finishing position and kills. No players needed. A single map can still be switched back on its own results screen. Still counts toward team rankings."
 }

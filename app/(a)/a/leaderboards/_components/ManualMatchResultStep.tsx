@@ -39,12 +39,17 @@ import {
 import {
   buildEntryTeams,
   buildTeamPayload,
+  findMatchIn,
+  matchTeamOnly,
+  teamOnlyNoteKey,
   type EntryPlayer,
   type EntryTeam,
 } from "@/lib/resultEntry";
 // The per-team screen, which is the default on a phone. See the view toggle below.
 import { ProgressRail } from "./_result-entry/ProgressRail";
 import { TeamStepper } from "./_result-entry/TeamStepper";
+// "Team results only for this map" (inbox #684): the map's own switch, shown above the entry views.
+import { MapTeamOnlySwitch, type MapTeamOnlyMatch } from "./MapTeamOnlySwitch";
 import { toast } from "sonner";
 // Every visible word goes through messages/<locale>/resultEntry.json (inbox #257, 2026-10-16:
 // organizers reading the site in French or Portuguese got this whole screen in English).
@@ -161,10 +166,18 @@ export function ManualMatchResultStep({
     "team",
   );
   const [teamResults, setTeamResults] = useState<TeamResult[]>([]);
-  // OPEN-ROSTER event (owner 2026-09-11): results are entered per team, kills as one number, no
-  // player rows. Read from the event details this step already fetches (event_contract exposes
-  // open_roster to everyone). See lib/resultEntry.ts buildTeamPayload's teamOnly mode.
+  // TEAM-ONLY map: results are entered per team, kills as one number, no player rows. Open-roster
+  // events always worked this way (owner 2026-09-11); since inbox #684 (2026-12-23) any event or
+  // single map can be switched to it. The server resolves the mode per map (team_only.py) and puts
+  // it on each match in get-event-details, which this step already fetches; matchTeamOnly reads it.
+  // See lib/resultEntry.ts buildTeamPayload's teamOnly mode.
   const [teamOnly, setTeamOnly] = useState(false);
+  // Why the map is team-only ("open_roster", "event", "map"), which picks the note's wording.
+  const [teamOnlySource, setTeamOnlySource] = useState<string | null>(null);
+  // This map's switch fields for MapTeamOnlySwitch, set only when the server sends them (an older
+  // server leaves them out and then no switch shows). `stats` lets the switch warn when saved player
+  // results would be replaced.
+  const [mapSwitch, setMapSwitch] = useState<MapTeamOnlyMatch | null>(null);
   const [soloResults, setSoloResults] = useState<SoloResult[]>([]);
 
   // ── the two ways of looking at the same map (owner brief 2026-08-27) ──────────
@@ -246,7 +259,21 @@ export function ManualMatchResultStep({
         participantTypeOverride ??
         (details.participant_type === "solo" ? "solo" : "team");
       setParticipantType(pType);
-      setTeamOnly(Boolean(details.open_roster));
+      const mode = matchTeamOnly(details, match.match_id);
+      setTeamOnly(mode.teamOnly);
+      setTeamOnlySource(mode.source);
+      const found = findMatchIn(details, match.match_id);
+      setMapSwitch(
+        found && typeof found.team_results_only === "boolean"
+          ? {
+              match_id: match.match_id,
+              team_results_only: found.team_results_only,
+              team_results_only_own: found.team_results_only_own ?? null,
+              team_results_only_source: found.team_results_only_source ?? null,
+              stats: initialStats,
+            }
+          : null,
+      );
 
       const teams: TournamentTeam[] = details.tournament_teams ?? [];
 
@@ -593,6 +620,20 @@ export function ManualMatchResultStep({
           </div>
         )}
 
+        {/* ── Team results only for this map (inbox #684) ────────────────────
+            Team maps only; parents never open this step on a Clash Squad stage. The server's
+            answer switches this screen between player boxes and one kills box per team at once. */}
+        {participantType === "team" && mapSwitch && (
+          <MapTeamOnlySwitch
+            match={mapSwitch}
+            onChanged={(_matchId, fields) => {
+              setMapSwitch((prev) => (prev ? { ...prev, ...fields } : prev));
+              setTeamOnly(fields.team_results_only);
+              setTeamOnlySource(fields.team_results_only_source);
+            }}
+          />
+        )}
+
         {/* ── how to look at this map ─────────────────────────────────────
             A filled segmented control, never a ring of outlined chips (CLAUDE.md hard rule).
             Both views edit the same state and post the same body, so switching is free and
@@ -654,6 +695,7 @@ export function ManualMatchResultStep({
                 allTeams={teamResults}
                 maxPlayed={MAX_PLAYED}
                 teamOnly={teamOnly}
+                noteKey={teamOnlyNoteKey(teamOnlySource) ?? "labels.openRosterNote"}
                 onChange={(next) =>
                   setTeamResults((prev) =>
                     prev.map((t) =>
@@ -764,7 +806,7 @@ export function ManualMatchResultStep({
                       }
                     />
                     <p className="text-xs text-muted-foreground">
-                      {t("labels.openRosterNote")}
+                      {t(teamOnlyNoteKey(teamOnlySource) ?? "labels.openRosterNote")}
                     </p>
                   </div>
                 )}

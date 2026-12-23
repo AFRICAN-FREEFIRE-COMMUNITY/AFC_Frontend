@@ -295,6 +295,171 @@ export function buildTeamPayload(
   }));
 }
 
+// ── EDITING A SAVED MAP: the one body for POST /events/edit-match-result/ (inbox #684) ─────────
+// Three screens built this body by hand and had drifted apart: GroupResultsEditor sent the players
+// who sat out, the admin edit page's "save adjustments" path sent `player_id` (the server reads
+// `user_id`, so its player rows lost their names) and no bonus or penalty at all (so an adjustment
+// wiped them). The admin editor's own save was the correct one, and is what this reproduces. Used by:
+//   - app/(a)/a/leaderboards/_components/GroupResultsEditor.tsx (organizer whole-group editor)
+//   - app/(a)/a/leaderboards/[id]/edit/page.tsx (admin "Save this map" and "save adjustments")
+// teamOnly (the map's `team_results_only` from get-event-details, decided by the server's
+// team_only.py): one kills number per team and no player list, the shape write_team_result_row
+// stores as a typed team total.
+
+export type EditTeamRow = {
+  id: number;
+  placement: ScoreValue;
+  played: boolean;
+  kills: ScoreValue;
+  bonus_points: ScoreValue;
+  penalty_points: ScoreValue;
+};
+
+export type EditPlayerRow = {
+  player_id: number;
+  kills: ScoreValue;
+  damage: ScoreValue;
+  assists: ScoreValue;
+  played: boolean;
+};
+
+export type EditPlayerGroup = { teamId: number; players: EditPlayerRow[] };
+
+export function buildEditTeamResults(
+  rows: EditTeamRow[],
+  groups: EditPlayerGroup[],
+  opts: { teamOnly: boolean },
+): Array<{
+  tournament_team_id: number;
+  placement: ScoreValue;
+  played: boolean;
+  bonus_points: number;
+  penalty_points: number;
+  players: Array<{ user_id: number; kills: number; damage: number; assists: number; played: true }>;
+  kills?: number;
+}> {
+  return rows.map((r) => {
+    const base = {
+      tournament_team_id: r.id,
+      // RAW: a blank placement reaches the server as null and its guard refuses the save, rather
+      // than a played team being stored at zero placement points (bug 2026-08-06).
+      placement: r.placement,
+      played: r.played,
+      bonus_points: scoreOrZero(r.bonus_points),
+      penalty_points: scoreOrZero(r.penalty_points),
+    };
+    if (opts.teamOnly) {
+      return { ...base, players: [], kills: scoreOrZero(r.kills) };
+    }
+    const group = groups.find((g) => g.teamId === r.id);
+    return {
+      ...base,
+      // Only who played: a substitute sent as not-played came back looking played on the next load,
+      // because the details API carries no per-player played flag (bug fix 2026-06-15).
+      players: (group?.players ?? [])
+        .filter((p) => p.played)
+        .map((p) => ({
+          user_id: p.player_id,
+          kills: scoreOrZero(p.kills),
+          damage: scoreOrZero(p.damage),
+          assists: scoreOrZero(p.assists),
+          played: true as const,
+        })),
+    };
+  });
+}
+
+/**
+ * Whether one map takes team totals, read from the get-event-details response the entry step already
+ * loads. The server resolves it (team_only.py: the map's own switch, else the event switch, else an
+ * open-roster event) and puts it on every match as `team_results_only` and
+ * `team_results_only_source`; the screen never works the rule out itself. A server older than those
+ * keys leaves them out, and then the open-roster rule this screen used before is the answer.
+ */
+export function matchTeamOnly(
+  details: any,
+  matchId: number,
+): { teamOnly: boolean; source: string | null } {
+  const m = findMatchIn(details, matchId);
+  if (m && typeof m.team_results_only === "boolean") {
+    return { teamOnly: m.team_results_only, source: m.team_results_only_source ?? null };
+  }
+  const open = Boolean(details?.open_roster);
+  return { teamOnly: open, source: open ? "open_roster" : null };
+}
+
+/**
+ * True when any of these maps is scored from team results only (the server's resolved
+ * `team_results_only`). Such maps add no player rows, so the player standings and kill leaders of
+ * the group carry a note saying so (organizer and admin leaderboard pages, inbox #684).
+ */
+export function someMapsTeamOnly(matches: Array<{ team_results_only?: boolean }> | undefined): boolean {
+  return (matches ?? []).some((m) => m?.team_results_only === true);
+}
+
+/** One map from loaded event details (stages, then groups, then matches), or null. */
+export function findMatchIn(details: any, matchId: number): any | null {
+  for (const stage of details?.stages ?? []) {
+    for (const group of stage?.groups ?? []) {
+      for (const m of group?.matches ?? []) {
+        if (m?.match_id === matchId) return m;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Which note the grid shows under a team-only map, from the match payload's
+ * `team_results_only_source` (team_only.py on the server). Open-roster events keep their own wording.
+ */
+export function teamOnlyNoteKey(
+  source: string | null | undefined,
+): "labels.openRosterNote" | "labels.teamOnlyNote" | null {
+  if (source === "open_roster") return "labels.openRosterNote";
+  if (source === "map" || source === "event") return "labels.teamOnlyNote";
+  return null;
+}
+
+/**
+ * Which of the map switch's three buttons is pressed, from the match payload's
+ * `team_results_only_own` (the map's switch as stored; team_only.match_fields on the server).
+ * Unset means the map follows the event. Used by MapTeamOnlySwitch.
+ */
+export function mapModeOf(match: { team_results_only_own?: boolean | null }): "follow" | "on" | "off" {
+  if (match?.team_results_only_own === true) return "on";
+  if (match?.team_results_only_own === false) return "off";
+  return "follow";
+}
+
+/**
+ * A group with the map switch's answers laid over its maps (`modes`: match_id -> the fields
+ * POST /events/set-match-team-only/ answered). The leaderboard pages keep those answers in their own
+ * state instead of writing them into the loaded event, because their grid re-seeds every map from
+ * the loaded event whenever it changes, which would drop unsaved edits on the other maps. Readers
+ * (the grid, the save builders) take the group through this. Returns `group` itself when no answer
+ * applies, so nothing re-renders for nothing.
+ */
+export function withMapModes<G extends { matches?: any[] } | null | undefined>(
+  group: G,
+  modes: Record<number, Record<string, unknown>>,
+): G {
+  if (!group?.matches || !group.matches.some((m: any) => modes[m?.match_id])) return group;
+  return {
+    ...group,
+    matches: group.matches.map((m: any) => (modes[m?.match_id] ? { ...m, ...modes[m.match_id] } : m)),
+  } as G;
+}
+
+/**
+ * True when some team on this saved map has player rows. Switching such a map to team results only
+ * and saving it keeps each team's total kills and removes those player rows, so the map switch
+ * warns first (design 5.2).
+ */
+export function hasSavedPlayerResults(match: { stats?: Array<{ players?: unknown[] }> } | undefined): boolean {
+  return (match?.stats ?? []).some((s) => (s?.players ?? []).length > 0);
+}
+
 /**
  * Finishing positions already used by OTHER teams on this map.
  *

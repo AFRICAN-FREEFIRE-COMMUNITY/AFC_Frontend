@@ -449,6 +449,7 @@ export default function OrganizerEditEventPage({
     // Open roster (owner 2026-09-11): lives in this state like the toggles below so BOTH
     // save buttons persist it (the 2026-07-04 lesson, see the main Save).
     open_roster: false,
+    team_results_only: false,
     require_team_logo: false,
     require_esport_images: false,
     require_player_uid: false,
@@ -881,6 +882,7 @@ export default function OrganizerEditEventPage({
           waitlist_mode: ed.waitlist_mode ?? "first_registered",
           // Prefill the registration-requirement toggles from the event (now on Basic Info).
           open_roster: ed.open_roster ?? false,
+          team_results_only: ed.team_results_only ?? false,
           require_team_logo: ed.require_team_logo ?? false,
           require_esport_images: ed.require_esport_images ?? false,
           require_player_uid: ed.require_player_uid ?? false,
@@ -1660,6 +1662,7 @@ export default function OrganizerEditEventPage({
       // Registration-requirement toggles (owner correction 2026-06-22): edited on Basic Info
       // but saved here (parity with the admin edit page). edit_event reads these require_* keys.
       formData.append("open_roster", waitlistForm.open_roster ? "True" : "False");
+      formData.append("team_results_only", waitlistForm.team_results_only ? "True" : "False");
       formData.append("require_team_logo", waitlistForm.require_team_logo ? "True" : "False");
       formData.append("require_esport_images", waitlistForm.require_esport_images ? "True" : "False");
       formData.append("require_player_uid", waitlistForm.require_player_uid ? "True" : "False");
@@ -1714,6 +1717,7 @@ export default function OrganizerEditEventPage({
                 : null,
               waitlist_discord_role_id: waitlistForm.waitlist_discord_role_id,
               open_roster: waitlistForm.open_roster,
+              team_results_only: waitlistForm.team_results_only,
               require_team_logo: waitlistForm.require_team_logo,
               require_esport_images: waitlistForm.require_esport_images,
               require_player_uid: waitlistForm.require_player_uid,
@@ -1927,6 +1931,7 @@ export default function OrganizerEditEventPage({
         // separate waitlistForm state, previously only sent by saveWaitlistSettings - so toggling one
         // and hitting THIS main Save didn't persist it (reverted on refresh). Re-send here too.
         formData.append("open_roster", waitlistForm.open_roster ? "True" : "False");
+        formData.append("team_results_only", waitlistForm.team_results_only ? "True" : "False");
         formData.append("require_team_logo", waitlistForm.require_team_logo ? "True" : "False");
         formData.append("require_esport_images", waitlistForm.require_esport_images ? "True" : "False");
         formData.append("require_player_uid", waitlistForm.require_player_uid ? "True" : "False");

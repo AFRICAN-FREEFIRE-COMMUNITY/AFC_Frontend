@@ -835,6 +835,43 @@ export function Step1EventDetails({
           </div>
         </div>
 
+        {/* ── Team results only (inbox #684, owner 2026-12-23) ─────────────────────────────
+            "let's just be able to upload only the results of teams, without having to add
+            players." On: every map is scored from each team's placement and one kills total, no
+            player rows; Capture, the screenshot reader and captains' submissions are refused on
+            those maps. One contract field, event_contract.team_results_only; each map can still
+            override it on its results screen (MapTeamOnlySwitch). Team events only, so it hides
+            on solo. Shared by the admin and organizer create wizards; both pages post it. */}
+        {form.watch("participant_type") !== "solo" && (
+          <div className="space-y-3 rounded-lg bg-muted/30 p-4">
+            <div className="flex items-center justify-between gap-4">
+              <div className="space-y-0.5">
+                <Label htmlFor="team-results-only" className="flex items-center gap-2">
+                  {t("teamResultsOnly")}
+                  <NewBadge since="2026-12-23" />
+                </Label>
+                <p className="text-xs text-muted-foreground">{t("teamResultsOnlyDesc")}</p>
+              </div>
+              <FormField
+                // @ts-ignore - shared optional field, like open_roster above
+                control={form.control}
+                name={"team_results_only" as never}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Switch
+                        id="team-results-only"
+                        checked={(field.value as unknown as boolean) ?? false}
+                        onCheckedChange={field.onChange}
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            </div>
+          </div>
+        )}
+
         {/* ── Registration requirements (owner 2026-06-20: moved to STEP 1 so creators see them
             first). Per-event criteria the backend enforces at registration (register_for_event):
             teams need a logo, and every registering player needs the toggled assets (esport image /

@@ -1228,6 +1228,9 @@
       "adjustmentsError": "Failed to save adjustments"
     },
     "matchResults": {
+      "teamKills": "Team kills",
+      "teamOnlyNote": "This map is scored from team results only: one kill total per team, no players.",
+      "openRosterNote": "Open-roster event: team totals only, no player results.",
       "tab": "Match Results",
       "noMatches": "No matches found for this group.",
       "noResults": "No results have been entered for this map yet.",
