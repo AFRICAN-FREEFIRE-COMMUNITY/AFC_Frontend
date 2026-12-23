@@ -19,6 +19,12 @@ At release time `node ~/.claude/skills/versioning/scripts/release.mjs next` (or
 the merge commit. A version tag pushed with the wrong number is blocked before the push, and the tag
 workflow checks it again before it builds.
 
+## v7.35.1 - 2026-12-23
+
+### Security
+
+- Two libraries the site uses had new security warnings, which blocked every website change from being saved. `axios` (how pages talk to the server) moves to 1.23.0. `html-react-parser` (how news articles and notices show their text) moves to version 6, which brings the fixed `domutils` with it. All 90 published news articles render exactly the same as before.
+
 ## v7.35.0 - 2026-12-15
 
 ### Changed
