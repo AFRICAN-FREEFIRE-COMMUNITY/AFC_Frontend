@@ -992,6 +992,11 @@ export default function OrganizerCreateEventPage() {
           "open_roster",
           String((form.getValues("open_roster" as never) as unknown as boolean) ?? false),
         );
+        // Team results only (inbox #684): same shape, from Step1EventDetails' switch.
+        formData.append(
+          "team_results_only",
+          String((form.getValues("team_results_only" as never) as unknown as boolean) ?? false),
+        );
         formData.append(
           "require_esport_images",
           String((form.getValues("require_esport_images" as never) as unknown as boolean) ?? false),

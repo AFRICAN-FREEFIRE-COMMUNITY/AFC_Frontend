@@ -572,6 +572,33 @@ export default function BasicInfoTab({
           </div>
         </div>
 
+        {/* ── Team results only (inbox #684, owner 2026-12-23) ─────────────────────────────
+            Every map scored from each team's placement and one kills total, no player rows. Backed
+            by the same requirementsForm state and both Save buttons as open roster above
+            (event_contract.team_results_only). Changing it rewrites no saved results: a map takes
+            its new mode the next time it is saved. Each map can override it on its results screen.
+            Team events only, so it hides on solo. Filled surface, no outline. */}
+        {form.watch("participant_type") !== "solo" && (
+          <div className="space-y-3 rounded-lg bg-muted/30 p-4">
+            <div className="flex items-center justify-between gap-4">
+              <div className="space-y-0.5">
+                <Label htmlFor="team-results-only" className="flex items-center gap-2">
+                  {t("basicInfo.teamResultsOnlyLabel")}
+                  <NewBadge since="2026-12-23" />
+                </Label>
+                <p className="text-xs text-muted-foreground">{t("basicInfo.teamResultsOnlyHelp")}</p>
+              </div>
+              <Switch
+                id="team-results-only"
+                checked={Boolean(requirementsForm.team_results_only)}
+                onCheckedChange={(v) =>
+                  setRequirementsForm((p: any) => ({ ...p, team_results_only: v }))
+                }
+              />
+            </div>
+          </div>
+        )}
+
         <div className="space-y-3 rounded-lg p-4 bg-muted/30">
           <div>
             <Label>{t("basicInfo.requirementsTitle")}</Label>

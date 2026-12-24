@@ -18,12 +18,20 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  buildEditTeamResults,
   buildEntryTeams,
   buildTeamPayload,
   previousMatchStats,
   resolveLineup,
   takenPlacements,
   teamIsComplete,
+  matchTeamOnly,
+  teamOnlyNoteKey,
+  mapModeOf,
+  hasSavedPlayerResults,
+  findMatchIn,
+  someMapsTeamOnly,
+  withMapModes,
   type EntryTeam,
 } from "./resultEntry.ts";
 // Captured in Task 1 from code nobody had touched. import attributes are how the Node test runner
@@ -361,4 +369,113 @@ test("a team is complete once it has a placement, and a skipped team counts as d
   assert.equal(teamIsComplete(team({ placement: 3 })), true);
   assert.equal(teamIsComplete(team({ placement: null })), false);
   assert.equal(teamIsComplete(team({ placement: null, played: false })), true);
+});
+// ── buildEditTeamResults: the ONE body for edit-match-result (inbox #684) ──────────────────────
+// Three screens built this body by hand and had drifted: the whole-group editor sent players who
+// sat out, the admin "save adjustments" path sent player_id (the server reads user_id) and no bonus
+// or penalty at all. One builder now, pinned here.
+
+const editRows = [
+  { id: 7, placement: 1, played: true, kills: 9, bonus_points: 2, penalty_points: null },
+  { id: 8, placement: null, played: false, kills: null, bonus_points: null, penalty_points: 1 },
+];
+const editGroups = [
+  {
+    teamId: 7,
+    players: [
+      { player_id: 70, kills: 5, damage: 900, assists: 1, played: true },
+      { player_id: 71, kills: null, damage: null, assists: null, played: true },
+      { player_id: 72, kills: 3, damage: 10, assists: 0, played: false },
+    ],
+  },
+];
+
+test("buildEditTeamResults teamOnly posts kills and no players", () => {
+  assert.deepEqual(buildEditTeamResults(editRows, editGroups, { teamOnly: true }), [
+    { tournament_team_id: 7, placement: 1, played: true, bonus_points: 2, penalty_points: 0, players: [], kills: 9 },
+    { tournament_team_id: 8, placement: null, played: false, bonus_points: 0, penalty_points: 1, players: [], kills: 0 },
+  ]);
+});
+
+test("buildEditTeamResults player mode sends only who played, by user_id, with bonus and penalty", () => {
+  // The admin editor's body since the 2026-06-15 fix: a substitute is left out, not sent as
+  // not-played, because the details API carries no per-player played flag to bring it back.
+  assert.deepEqual(buildEditTeamResults(editRows, editGroups, { teamOnly: false }), [
+    {
+      tournament_team_id: 7, placement: 1, played: true, bonus_points: 2, penalty_points: 0,
+      players: [
+        { user_id: 70, kills: 5, damage: 900, assists: 1, played: true },
+        { user_id: 71, kills: 0, damage: 0, assists: 0, played: true },
+      ],
+    },
+    { tournament_team_id: 8, placement: null, played: false, bonus_points: 0, penalty_points: 1, players: [] },
+  ]);
+});
+
+test("teamOnlyNoteKey picks the note per source", () => {
+  assert.equal(teamOnlyNoteKey("open_roster"), "labels.openRosterNote");
+  assert.equal(teamOnlyNoteKey("event"), "labels.teamOnlyNote");
+  assert.equal(teamOnlyNoteKey("map"), "labels.teamOnlyNote");
+  assert.equal(teamOnlyNoteKey(null), null);
+  assert.equal(teamOnlyNoteKey(undefined), null);
+});
+test("matchTeamOnly reads the map's own resolved mode from the event details", () => {
+  const details = {
+    open_roster: false,
+    stages: [{ groups: [{ matches: [
+      { match_id: 1, team_results_only: true, team_results_only_source: "event" },
+      { match_id: 2, team_results_only: false, team_results_only_source: null },
+    ] }] }],
+  };
+  assert.deepEqual(matchTeamOnly(details, 1), { teamOnly: true, source: "event" });
+  assert.deepEqual(matchTeamOnly(details, 2), { teamOnly: false, source: null });
+});
+
+test("matchTeamOnly falls back to open_roster when the server is older than the field", () => {
+  const details = { open_roster: true, stages: [{ groups: [{ matches: [{ match_id: 3 }] }] }] };
+  assert.deepEqual(matchTeamOnly(details, 3), { teamOnly: true, source: "open_roster" });
+  assert.deepEqual(matchTeamOnly({ open_roster: false }, 9), { teamOnly: false, source: null });
+});
+// ── The map switch (Task 7): which of three states, patching one map, the warning ──
+
+test("mapModeOf reads the map's own switch: unset follows the event", () => {
+  assert.equal(mapModeOf({ team_results_only_own: null }), "follow");
+  assert.equal(mapModeOf({}), "follow");
+  assert.equal(mapModeOf({ team_results_only_own: true }), "on");
+  assert.equal(mapModeOf({ team_results_only_own: false }), "off");
+});
+
+test("hasSavedPlayerResults is true only when some team has player rows saved", () => {
+  assert.equal(hasSavedPlayerResults({ stats: [{ players: [] }, { players: [{ kills: 0 }] }] }), true);
+  assert.equal(hasSavedPlayerResults({ stats: [{ players: [] }, { kills: 7 }] }), false);
+  assert.equal(hasSavedPlayerResults({}), false);
+  assert.equal(hasSavedPlayerResults(undefined), false);
+});
+test("findMatchIn finds a map anywhere in the event details, or null", () => {
+  const m = { match_id: 5, team_results_only_own: true };
+  const details = { stages: [{ groups: [{ matches: [{ match_id: 4 }] }, { matches: [m] }] }] };
+  assert.equal(findMatchIn(details, 5), m);
+  assert.equal(findMatchIn(details, 6), null);
+  assert.equal(findMatchIn(undefined, 5), null);
+});
+test("someMapsTeamOnly is true when any map in the list takes team results only", () => {
+  assert.equal(someMapsTeamOnly([{ team_results_only: false }, { team_results_only: true }]), true);
+  assert.equal(someMapsTeamOnly([{ team_results_only: false }, {}]), false);
+  assert.equal(someMapsTeamOnly(undefined), false);
+});
+test("withMapModes lays the map switch answers over a group's maps", () => {
+  const m2 = { match_id: 2, team_results_only: false };
+  const group = { group_id: 9, matches: [{ match_id: 1, stats: [1], team_results_only: false }, m2] };
+  const out = withMapModes(group, { 1: { team_results_only: true, team_results_only_own: true, team_results_only_source: "map" } });
+  assert.equal(out.matches[0].team_results_only, true);
+  assert.deepEqual(out.matches[0].stats, [1]);
+  assert.equal(out.matches[1], m2);
+  assert.equal(group.matches[0].team_results_only, false);
+});
+
+test("withMapModes returns the group itself when no answer applies", () => {
+  const group = { matches: [{ match_id: 1 }] };
+  assert.equal(withMapModes(group, {}), group);
+  assert.equal(withMapModes(group, { 7: { team_results_only: true } }), group);
+  assert.equal(withMapModes(undefined, { 1: { team_results_only: true } }), undefined);
 });

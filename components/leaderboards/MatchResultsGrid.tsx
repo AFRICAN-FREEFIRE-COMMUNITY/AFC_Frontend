@@ -187,6 +187,10 @@ export interface GridMatch {
   match_id: number;
   match_map: string;
   match_number?: number;
+  // Team-only results (inbox #684), resolved per map by the server's team_only.py and carried on
+  // every match payload. A team-only map shows one kills box per team and no player section.
+  team_results_only?: boolean;
+  team_results_only_source?: string | null;
 }
 
 // All user-facing copy, so the admin can keep English (its surface is i18n-exempt) while the
@@ -203,6 +207,10 @@ export interface MatchResultsGridLabels {
   player: string;
   placement: string;
   kills: string;
+  /** Team-only map (inbox #684): the kills column header and the note under the table. */
+  teamKills: string;
+  teamOnlyNote: string;
+  openRosterNote: string;
   bonusPts: string;
   penaltyPts: string;
   played: string;
@@ -270,6 +278,9 @@ const DEFAULT_LABELS: MatchResultsGridLabels = {
   player: "Player",
   placement: "Placement",
   kills: "Kills",
+  teamKills: "Team kills",
+  teamOnlyNote: "This map is scored from team results only: one kill total per team, no players.",
+  openRosterNote: "Open-roster event: team totals only, no player results.",
   bonusPts: "Bonus Pts",
   penaltyPts: "Penalty Pts",
   played: "Played",
@@ -407,6 +418,12 @@ export interface MatchResultsGridProps {
   canEdit?: boolean;
   /** i18n copy; omit for the admin (renders the English defaults above). */
   labels?: Partial<MatchResultsGridLabels>;
+  /**
+   * Shown under the map buttons once a map is picked: the parent's MapTeamOnlySwitch for the
+   * selected map (inbox #684). The parent decides when it applies (team battle royale maps only),
+   * so this grid stays free of the API call and the event rules.
+   */
+  mapModeSlot?: React.ReactNode;
   /** Optional data-tour anchors (admin tour only; the organizer omits them). */
   dataTourMatchList?: string;
   dataTourSave?: string;
@@ -440,11 +457,15 @@ export function MatchResultsGrid({
   redoingAllMaps,
   canEdit = true,
   labels,
+  mapModeSlot,
   dataTourMatchList,
   dataTourSave,
 }: MatchResultsGridProps) {
   // Merge caller labels over the English defaults so every string always resolves.
   const L: MatchResultsGridLabels = { ...DEFAULT_LABELS, ...labels };
+  // TEAM-ONLY map (inbox #684): the team row takes its kills as one total, no player rows exist.
+  const selectedMatch = groupMatches.find((m) => m.match_id === selectedMatchId);
+  const activeTeamOnly = participantType === "team" && Boolean(selectedMatch?.team_results_only);
 
   // No maps in this group at all.
   if (groupMatches.length === 0) {
@@ -472,6 +493,8 @@ export function MatchResultsGrid({
           </Button>
         ))}
       </div>
+
+      {selectedMatchId !== null && mapModeSlot}
 
       {selectedMatchId !== null && currentRows.length === 0 && (
         <Card>
@@ -506,8 +529,8 @@ export function MatchResultsGrid({
                         {participantType === "team" ? L.team : L.player}
                       </TableHead>
                       <TableHead className="w-28">{L.placement}</TableHead>
-                      {participantType === "solo" && (
-                        <TableHead className="w-28">{L.kills}</TableHead>
+                      {(participantType === "solo" || activeTeamOnly) && (
+                        <TableHead className="w-28">{activeTeamOnly ? L.teamKills : L.kills}</TableHead>
                       )}
                       {participantType === "solo" && (
                         <TableHead className="w-28">{L.bonusPts}</TableHead>
@@ -554,14 +577,15 @@ export function MatchResultsGrid({
                             }
                           />
                         </TableCell>
-                        {participantType === "solo" && (
+                        {(participantType === "solo" || activeTeamOnly) && (
                           <TableCell>
                             <Input
                               type="number"
                               min="0"
                               className="h-8 w-24"
+                              aria-label={activeTeamOnly ? `${L.teamKills}: ${row.name}` : undefined}
                               value={scoreInputValue(row.kills)}
-                              disabled={!canEdit}
+                              disabled={!canEdit || (activeTeamOnly && !row.played)}
                               onChange={(e) =>
                                 onUpdateRow(
                                   selectedMatchId,
@@ -628,8 +652,15 @@ export function MatchResultsGrid({
             </CardContent>
           </Card>
 
-          {/* ── Player Stats (team mode only) ── */}
-          {participantType === "team" && currentPlayerGroups.length > 0 && (
+          {/* Team-only map (inbox #684): say why there is no player section. */}
+          {activeTeamOnly && (
+            <p className="text-xs text-muted-foreground">
+              {selectedMatch?.team_results_only_source === "open_roster" ? L.openRosterNote : L.teamOnlyNote}
+            </p>
+          )}
+
+          {/* ── Player Stats (team mode only; a team-only map has no players) ── */}
+          {participantType === "team" && !activeTeamOnly && currentPlayerGroups.length > 0 && (
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">{L.playerStatsTitle}</CardTitle>

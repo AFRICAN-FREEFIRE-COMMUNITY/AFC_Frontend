@@ -67,7 +67,7 @@ import { MatchMethodSelectionStep } from "../_components/MatchMethodSelectionSte
 import { ManualMatchResultStep } from "../_components/ManualMatchResultStep";
 // Picks the previous map's saved stats for the lineup carry-forward. Pure and tested, so the page
 // does not decide "which map is previous" by hand.
-import { previousMatchStats } from "@/lib/resultEntry";
+import { previousMatchStats, someMapsTeamOnly } from "@/lib/resultEntry";
 import { FileUploadStep } from "../_components/FileUploadStep";
 import { ImageUploadStep } from "../_components/ImageUploadStep";
 import { DownloadLeaderboardButton } from "../_components/DownloadLeaderboardButton";
@@ -96,6 +96,8 @@ export default function IndividualLeaderboardPage({
   const { id, slug: eventAddress } = useEventRef(ref, (slug) => `/a/leaderboards/${slug}`);
   const { token } = useAuth();
   const tKills = useTranslations("killStats");
+  // Team-only results copy (inbox #684): the note on the player standings.
+  const tEntry = useTranslations("resultEntry");
   // Live refresh (owner 2026-07-02): tick advances every 30s while the tab is visible.
   const tick = useLiveTick();
 
@@ -652,6 +654,11 @@ export default function IndividualLeaderboardPage({
 
                 {/* ── Player Leaderboard ── */}
                 <TabsContent value="player" className="mt-4">
+                  {/* Maps scored from team results only add no player rows (inbox #684): say so
+                      above the player standings of this group, so a missing player is explained. */}
+                  {someMapsTeamOnly(currentGroup?.matches) && (
+                    <p className="mb-3 text-xs text-muted-foreground">{tEntry("labels.teamOnlyMapsNote")}</p>
+                  )}
                   <Table>
                     <TableHeader>
                       <TableRow>

@@ -59,14 +59,19 @@ interface Props {
   maxPlayed: number;
   onChange: (next: EntryTeam) => void;
   /**
-   * OPEN-ROSTER events (owner 2026-09-11): results are entered per TEAM, so the lineup block is
-   * replaced by one kills control for the whole team and no player is ever named. The parent
-   * reads event.open_roster and posts buildTeamPayload(..., { teamOnly: true }).
+   * TEAM-ONLY map (open-roster events, owner 2026-09-11; any event or map switched to team results
+   * only, inbox #684): results are entered per TEAM, so the lineup block is replaced by one kills
+   * control for the whole team and no player is ever named. The parent reads the map's resolved
+   * mode (lib/resultEntry.ts matchTeamOnly) and posts buildTeamPayload(..., { teamOnly: true }).
    */
   teamOnly?: boolean;
+  /** The note under the kills control, from teamOnlyNoteKey(source): open roster or team-only. */
+  noteKey?: "labels.openRosterNote" | "labels.teamOnlyNote";
 }
 
-export function TeamStepper({ team, allTeams, maxPlayed, onChange, teamOnly = false }: Props) {
+export function TeamStepper({
+  team, allTeams, maxPlayed, onChange, teamOnly = false, noteKey = "labels.openRosterNote",
+}: Props) {
   const t = useTranslations("resultEntry");
   // Which player row has its swap sheet open, by user_id. null means no sheet.
   const [swapping, setSwapping] = useState<number | null>(null);
@@ -177,7 +182,7 @@ export function TeamStepper({ team, allTeams, maxPlayed, onChange, teamOnly = fa
                 />
               </div>
               <p className="text-xs text-muted-foreground">
-                {t("labels.openRosterNote")}
+                {t(noteKey)}
               </p>
             </div>
           ) : (

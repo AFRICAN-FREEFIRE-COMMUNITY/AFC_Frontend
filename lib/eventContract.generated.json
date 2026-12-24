@@ -429,6 +429,13 @@
       "computed": false
     },
     {
+      "name": "team_results_only",
+      "source": "team_results_only",
+      "read": "public",
+      "write": "organizer",
+      "computed": false
+    },
+    {
       "name": "require_team_logo",
       "source": "require_team_logo",
       "read": "public",
@@ -670,6 +677,7 @@
       "sponsor_requirement_description",
       "start_date",
       "team_result_claims_close_hours",
+      "team_results_only",
       "timezone",
       "waitlist_capacity",
       "waitlist_discord_role_id",
@@ -726,6 +734,7 @@
       "sponsor_requirement_description",
       "start_date",
       "team_result_claims_close_hours",
+      "team_results_only",
       "timezone",
       "waitlist_capacity",
       "waitlist_discord_role_id",

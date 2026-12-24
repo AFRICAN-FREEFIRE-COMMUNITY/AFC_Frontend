@@ -91,7 +91,9 @@
     "killFeedHelp": "Every kill and knock AFC Capture records for this event. Choose where they show; all three stay off until you switch them on.",
     "killFeedTab": "Tab on the event page",
     "killFeedOverlay": "Live overlays",
-    "killFeedExport": "CSV for the graphics team"
+    "killFeedExport": "CSV for the graphics team",
+    "teamResultsOnlyLabel": "Team results only",
+    "teamResultsOnlyHelp": "Score every map from each team's finishing position and kills. No players needed. A single map can still be switched back on its own results screen. Saved results keep their mode until the map is saved again. Still counts toward team rankings."
   },
   "prizeRules": {
     "cardTitle": "Prize Pool & Rules",

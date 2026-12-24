@@ -27,6 +27,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { GroupBulkUploadPanel } from "./GroupBulkUploadPanel";
+// "Team results only for this map" (inbox #684), under the map tabs.
+import { MapTeamOnlySwitch, type MapTeamOnlyFields } from "./MapTeamOnlySwitch";
+// Team results from a spreadsheet (inbox #684), beside the screenshot bulk upload.
+import { TeamSheetUploadDialog } from "./TeamSheetUploadDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -67,6 +71,10 @@ import {
   scoreOrZero,
   type ScoreValue,
 } from "@/lib/scoreInput";
+// Team-only maps (inbox #684): the one edit-match-result body every editor shares, and the note's
+// wording per reason. The map's mode comes from the server (team_only.py) on each match.
+import { buildEditTeamResults, teamOnlyNoteKey, withMapModes } from "@/lib/resultEntry";
+import { useTranslations } from "next-intl";
 import { richFromRawPlayer, richStatsLine } from "@/components/leaderboards/MatchResultsGrid";
 
 // ── Shapes (subset of the leaderboard-details API rows) ──────────────────────
@@ -95,6 +103,10 @@ interface MapData {
   match_number: number;
   match_map: string;
   stats?: RawStat[];
+  // Team-only results (inbox #684), resolved per map by the server's team_only.py.
+  team_results_only?: boolean;
+  team_results_only_own?: boolean | null;
+  team_results_only_source?: string | null;
 }
 interface GroupData {
   group_id: number;
@@ -179,7 +191,14 @@ export function GroupResultsEditor({
   onClose?: () => void;
 }) {
   const isSolo = participantType === "solo";
-  const matches = useMemo(() => group.matches ?? [], [group]);
+  // The map switch's answers (inbox #684), laid over the parent's maps so a map changes mode at once
+  // without a refetch, which would also wipe unsaved edits on the other maps.
+  const [mapModes, setMapModes] = useState<Record<number, MapTeamOnlyFields>>({});
+  const matches = useMemo(() => withMapModes(group, mapModes).matches ?? [], [group, mapModes]);
+  const t = useTranslations("resultEntry");
+  // A team-only map takes ONE kills number per team and no player rows (inbox #684).
+  const teamOnlyFor = (matchId: number | null) =>
+    !isSolo && Boolean(matches.find((m) => m.match_id === matchId)?.team_results_only);
 
   // Per-map editable state, seeded once from the group's current stats.
   const [editRows, setEditRows] = useState<Record<number, EditRow[]>>(() => {
@@ -227,6 +246,9 @@ export function GroupResultsEditor({
   const currentPlayerGroups =
     activeMatchId !== null ? playerGroups[activeMatchId] ?? [] : [];
   const matchIds = matches.map((m) => m.match_id);
+  const activeTeamOnly = teamOnlyFor(activeMatchId);
+  const activeTeamOnlySource =
+    matches.find((m) => m.match_id === activeMatchId)?.team_results_only_source ?? null;
 
   // ── Row mutators (match-keyed, so they work for any map) ──
   const updateRow = (
@@ -284,28 +306,15 @@ export function GroupResultsEditor({
         },
       };
     }
-    const groups = playerGroups[matchId] ?? [];
+    // The shared builder (lib/resultEntry.ts, inbox #684): the same body the admin editor sends,
+    // team totals on a team-only map. It no longer sends players who sat out (the admin editor's
+    // 2026-06-15 rule), which this editor used to.
     return {
       endpoint: `${apiBase}/events/edit-match-result/`,
       body: {
         match_id: matchId,
-        results: rows.map((r) => {
-          const teamGroup = groups.find((g) => g.teamId === r.id);
-          return {
-            tournament_team_id: r.id,
-            // RAW placement (see the solo branch above); counts collapse a blank box to 0.
-            placement: r.placement,
-            played: r.played,
-            bonus_points: scoreOrZero(r.bonus_points),
-            penalty_points: scoreOrZero(r.penalty_points),
-            players: (teamGroup?.players ?? []).map((p) => ({
-              user_id: p.player_id,
-              kills: scoreOrZero(p.kills),
-              damage: scoreOrZero(p.damage),
-              assists: scoreOrZero(p.assists),
-              played: p.played,
-            })),
-          };
+        results: buildEditTeamResults(rows, playerGroups[matchId] ?? [], {
+          teamOnly: teamOnlyFor(matchId),
         }),
       },
     };
@@ -423,6 +432,23 @@ export function GroupResultsEditor({
               }}
             />
 
+            {/* Team results from a spreadsheet (inbox #684): team events only. A save reseeds the
+                tables like the bulk upload, and drops this editor's own map switch answers so the
+                maps the sheet just made team-only are read fresh from the parent's refetch. */}
+            {!isSolo && (
+              <TeamSheetUploadDialog
+                groupId={group.group_id}
+                groupName={group.group_name}
+                apiBase={apiBase}
+                token={token}
+                onSaved={() => {
+                  setMapModes({});
+                  setPendingReseed(true);
+                  onSaved();
+                }}
+              />
+            )}
+
             {/* Divider into the manual editor. */}
             <div className="flex items-center gap-3 pt-1">
               <div className="h-px flex-1 bg-border" />
@@ -446,6 +472,20 @@ export function GroupResultsEditor({
               ))}
             </div>
 
+            {/* Team results only for the picked map (team events only; this editor is never opened
+                on a Clash Squad stage). */}
+            {!isSolo && activeMatchId !== null && (() => {
+              const active = matches.find((m) => m.match_id === activeMatchId);
+              return active ? (
+                <MapTeamOnlySwitch
+                  match={active}
+                  onChanged={(matchId, fields) =>
+                    setMapModes((prev) => ({ ...prev, [matchId]: fields }))
+                  }
+                />
+              ) : null;
+            })()}
+
             {currentRows.length === 0 ? (
               <p className="py-10 text-center text-sm text-muted-foreground rounded-lg bg-muted/40">
                 No results entered for this map yet. Use the per-map editor or bulk
@@ -461,6 +501,9 @@ export function GroupResultsEditor({
                         <TableHead>{isSolo ? "Player" : "Team"}</TableHead>
                         <TableHead className="w-28">Placement</TableHead>
                         {isSolo && <TableHead className="w-24">Kills</TableHead>}
+                        {activeTeamOnly && (
+                          <TableHead className="w-24">{t("labels.teamKills")}</TableHead>
+                        )}
                         <TableHead className="w-24">Bonus</TableHead>
                         <TableHead className="w-24">Penalty</TableHead>
                         <TableHead className="w-16 text-center">Played</TableHead>
@@ -492,12 +535,14 @@ export function GroupResultsEditor({
                               }
                             />
                           </TableCell>
-                          {isSolo && (
+                          {(isSolo || activeTeamOnly) && (
                             <TableCell>
                               <Input
                                 type="number"
                                 min="0"
                                 className="h-8 w-20"
+                                aria-label={isSolo ? undefined : t("labels.teamKills")}
+                                disabled={activeTeamOnly && !row.played}
                                 value={scoreInputValue(row.kills)}
                                 onChange={(e) =>
                                   updateRow(
@@ -556,8 +601,15 @@ export function GroupResultsEditor({
                   </Table>
                 </div>
 
-                {/* Player stats (team mode) */}
-                {!isSolo && currentPlayerGroups.length > 0 && (
+                {/* Team-only map (inbox #684): the kills column above is the team total. */}
+                {activeTeamOnly && (
+                  <p className="text-xs text-muted-foreground">
+                    {t(teamOnlyNoteKey(activeTeamOnlySource) ?? "labels.teamOnlyNote")}
+                  </p>
+                )}
+
+                {/* Player stats (team mode; not on a team-only map, which has no players) */}
+                {!isSolo && !activeTeamOnly && currentPlayerGroups.length > 0 && (
                   <div className="space-y-2">
                     <p className="text-sm font-medium">Player Stats</p>
                     {currentPlayerGroups.map((tg, teamIdx) => {

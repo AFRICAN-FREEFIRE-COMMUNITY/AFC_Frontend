@@ -103,6 +103,7 @@ const FIELD_LABEL_KEYS: Record<string, string> = {
   // save?", and an operator who answers that honestly (Go Back) loses the change and finds the
   // toggle off again on the next visit. The page passes this state as extraBaseline/extraCurrent.
   open_roster: "openRoster",
+  team_results_only: "teamResultsOnly",
   require_team_logo: "requireTeamLogo",
   require_esport_images: "requireEsportImages",
   require_player_profile_image: "requireProfileImage",

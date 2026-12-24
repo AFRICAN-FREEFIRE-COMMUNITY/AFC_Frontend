@@ -19,6 +19,20 @@ At release time `node ~/.claude/skills/versioning/scripts/release.mjs next` (or
 the merge commit. A version tag pushed with the wrong number is blocked before the push, and the tag
 workflow checks it again before it builds.
 
+## v7.36.0 - 2026-12-24
+
+### Added
+
+- Team results only (#684): an event, or a single map, can be scored from each team's finishing position and kill total alone, with no players. The event forms (admin and organizer, create and edit) have a "Team results only" switch for team events. Each map's results screen has "Follow the event", "On for this map" and "Off for this map", with a warning when the map already holds player results.
+- Upload team results from a spreadsheet: one sheet per group, every map at once. Download a filled sample or the group's own template, upload it, check the preview (pick the team for any name that did not match), then confirm. On the admin leaderboard's Upload tab and in the whole-group editor.
+- The player standings say when some maps in the group were scored from team results only, so they add no player stats.
+
+### Fixed
+
+- "Save total leaderboard adjustments" on team events wiped each map's bonus and penalty points and lost the player names on that map. All the screens that re-save a map now build the same request.
+- The whole-group editor saved players who sat out a map as having played it.
+- Two organizer save paths (leaderboard adjustments and the scoring re-save) would have set typed team kills to 0.
+
 ## v7.35.1 - 2026-12-23
 
 ### Security
